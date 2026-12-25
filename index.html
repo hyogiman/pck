@@ -1444,7 +1444,6 @@
     </div>
     <div class="helper" hidden id="gardenSearchHelp">입력하면 일반 검색이 됩니다. 자연어 검색 버튼이나 엔터를 누르면 표현이 다른 글도 찾아봅니다.</div>
     <div class="helper" role="status" id="gardenSearchFeedback"></div>
-    <div id="seasonSearch" class="season-box"></div>
     <div id="gardenSemanticResults"></div>
     <div id="searchResults"></div>
   </div>
@@ -4597,11 +4596,14 @@ function renderGardenControl(){
     "계정 설정 확인 전에는 일반 검색만 사용합니다.":on?
     "한국시간 월요일부터 일요일까지 앱을 처음 열 때 한 번 확인합니다. 근거가 부족한 주에는 추천을 건너뜁니다.":
     "일반 검색만 사용합니다. 자연어 검색과 주간 추천은 모두 멈춥니다.";
+  renderSearchControls(on);
+  renderGardenSeason();
+}
+function renderSearchControls(on=gardenAIActive()){
   $("gardenSearchGo").hidden=!on;
   $("gardenSearchHelp").hidden=!on;
   $("searchInput").placeholder=on?"예) 마음이 편안해졌던 순간":"생각·문장·책·영상·Thread·프로젝트 모두 검색";
   if(!on)clearGardenResults();
-  renderGardenSeason();
 }
 $("gardenSearchToggle").addEventListener("click",async()=>{
   const owner=gardenAI;if(!owner?.ready||owner.saving)return;
@@ -4659,7 +4661,6 @@ function openSeasonLink(){
   if(!gardenAIActive()||!report)return;
   const ids=report.evidence.map(e=>e.id);
   if(!report.evidence.every(e=>seasonSourceMatches(state.fragments.find(f=>f.id===e.id),e)))return renderGardenSeason();
-  if($("searchDialog").open)$("searchDialog").close();
   openLinkDialogForFragments(ids);
   state.seasonLink={owner:gardenAI,report,busy:false};
   $("linkDialogTitle").textContent="변천사 원문 "+ids.length+"개를 연결할 Thread";
@@ -4710,16 +4711,12 @@ function renderGardenSeason(){
   const notes=evidence.map(e=>state.fragments.find(f=>f.id===e.id));
   const show=evidence.length>=3&&evidence.every((e,i)=>seasonSourceMatches(notes[i],e));
   const linked=show&&state.threads.find(t=>notes.every(f=>f.threadIds?.includes(t.id)));
-  const q=$("searchInput").value.trim().toLowerCase();
-  const matches=show&&(!q||[report.title,report.change,...evidence.map(e=>e.quote)].some(t=>t.toLowerCase().includes(q))||
-    (owner.results?.q===q&&owner.results.ids.some(id=>evidence.some(e=>e.id===id))));
-  for(const id of ["seasonHome","seasonSearch"]){
-    const box=$(id);
-    if(!show||(id==="seasonSearch"&&!matches)){
-      if(box.childElementCount)box.replaceChildren();delete box.dataset.week;continue;
-    }
-    const signature=owner.week+"|"+(linked?.id||"");
-    if(box.dataset.week===signature)continue;
+  const box=$("seasonHome");
+  const signature=show?owner.week+"|"+(linked?.id||""):"";
+  if(!show){
+    if(box.childElementCount)box.replaceChildren();
+    delete box.dataset.week;
+  }else if(box.dataset.week!==signature){
     const expanded=box.querySelector("details")?.open;
     box.dataset.week=signature;
     box.innerHTML='<details><summary><div><small>생각의 변천사 · 이번 주 AI 추천</small><strong>'+
@@ -4733,7 +4730,7 @@ function renderGardenSeason(){
     if(expanded)box.querySelector("details").open=true;
   }
   $("gardenSeasonState").textContent=!on?"":owner.status==="loading"?"이번 주 기록을 살펴보고 있습니다.":
-    show?"이번 주 추천을 라운지와 전체 검색에서 볼 수 있습니다.":owner.status==="empty"?
+    show?"이번 주 추천은 라운지에서 볼 수 있습니다.":owner.status==="empty"?
     "이번 주는 변화의 근거가 충분하지 않아 추천을 쉬어갑니다.":owner.status==="failed"?
     "이번 주 추천을 불러오지 못했습니다. 일반 검색은 계속 사용할 수 있습니다.":"";
 }
@@ -4741,12 +4738,10 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-season-link]"))return openSeasonLink();
   const jump=e.target.closest("[data-season-open]");
   if(jump&&gardenAIActive()){
-    if($("searchDialog").open)$("searchDialog").close();
     setView("garden");return openThread(jump.dataset.seasonOpen,true);
   }
   const note=e.target.closest("[data-season-note]");
   if(!note||!gardenAIActive())return;
-  if($("searchDialog").open)$("searchDialog").close();
   openEditFragment(note.dataset.seasonNote,true);
 });
 for(const event of ["online","pageshow","focus"])window.addEventListener(event,()=>checkGardenSeason());
@@ -4770,7 +4765,6 @@ function renderGardenResults(result){
       esc(fmt((f.date||f.createdAt||"").slice(0,10)))+'</small></button>').join("")):"";
   if(items.length&&!$("searchResults").querySelector(".search-group"))$("searchResults").replaceChildren();
   $("gardenSearchFeedback").textContent=items.length?"":direct.size?"일반 검색 외에 추가로 찾은 생각이 없습니다.":"의미가 가까운 생각을 찾지 못했습니다.";
-  renderGardenSeason();
 }
 async function submitGardenSearch(){
   const owner=gardenAI;
@@ -4804,9 +4798,9 @@ $("searchInput").addEventListener("keydown",e=>{
 $("searchDialog").addEventListener("close",clearGardenResults);
 
 function searchGroup(title,items){return `<div class="search-group"><div class="search-group-title">${esc(title)}</div>${items}</div>`}
-function openSearch(){$("searchInput").value="";clearGardenResults();renderGardenControl();$("searchResults").innerHTML=`<div class="helper" style="padding:10px 2px;color:var(--muted)">생각·문장·책·영상·Thread·프로젝트를 한 번에 찾습니다.</div>`;$("searchDialog").showModal();setTimeout(()=>$("searchInput").focus(),60)}
+function openSearch(){$("searchInput").value="";clearGardenResults();renderSearchControls();$("searchResults").innerHTML=`<div class="helper" style="padding:10px 2px;color:var(--muted)">생각·문장·책·영상·Thread·프로젝트를 한 번에 찾습니다.</div>`;$("searchDialog").showModal();setTimeout(()=>$("searchInput").focus(),60)}
 function runSearch(){
-  clearGardenResults();renderGardenSeason();
+  clearGardenResults();
   const q=$("searchInput").value.trim().toLowerCase(),box=$("searchResults");
   if(!q){box.innerHTML=`<div class="helper" style="padding:10px 2px;color:var(--muted)">검색어를 입력하세요.</div>`;return}
   const has=v=>(v||"").toLowerCase().includes(q);
