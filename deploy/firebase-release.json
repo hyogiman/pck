@@ -1,4 +1,4 @@
 {
-  "release": "verify-google-access-01",
-  "functions": []
+  "release": "web-article-preview-01",
+  "functions": ["thoughtIndexFragment"]
 }

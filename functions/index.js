@@ -2709,6 +2709,9 @@ exports.thoughtIndexFragment = onCall(
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Google 로그인 후 사용할 수 있습니다.");
+    if (request.data?.action === "webPreview") {
+      return require("./article-preview").handle(request);
+    }
     const fragmentId = safeId(request.data?.fragmentId, "생각 조각");
     const isAnonymous = request.auth?.token?.firebase?.sign_in_provider === "anonymous";
     const runId = crypto.randomUUID();
