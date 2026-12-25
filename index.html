@@ -209,7 +209,11 @@
     .between-thought-expand{margin-top:8px;border:0;background:none;padding:0;color:#6a7f70;font-size:.7rem;font-weight:800;cursor:pointer}
     .between-thought-bridge{position:relative;display:flex;align-items:center;justify-content:center;height:54px;margin-left:18px}
     .between-thought-bridge span{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#eff6ef;border:1px solid #d8e5da;font-size:1rem;box-shadow:0 2px 8px rgba(55,78,61,.06);z-index:1}
-    .between-thought-prompt{text-align:center;max-width:320px;margin:15px auto 0;font-size:.88rem;line-height:1.55;color:#45524b;font-weight:760;word-break:keep-all;overflow-wrap:break-word;text-wrap:balance}
+    .between-reason{position:relative;margin:16px 0 0;padding:14px 15px;border-radius:15px;background:#eaf3ea;color:#263f30;overflow-wrap:anywhere}
+    .between-reason h3{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;margin:0;color:#335941;font-size:.88rem;font-weight:800;line-height:1.5}
+    .between-reason h3 small{font-size:.69rem;font-weight:650;color:#516e59}
+    .between-reason p{margin:6px 0 0;font-size:.9rem;line-height:1.7;word-break:keep-all;white-space:pre-line}
+    .between-reason-missing{position:relative;margin:14px 0 0;color:var(--muted);font-size:.8rem;text-align:center}
     .between-thought-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:11px}
     .between-thought-actions .btn.primary{min-width:210px}
     .between-thought-loading,.between-thought-empty{padding:20px 12px;text-align:center;color:var(--muted);font-size:.82rem;line-height:1.6;word-break:keep-all;overflow-wrap:break-word;text-wrap:balance}
@@ -219,7 +223,6 @@
     .between-thought-source-quote{font-family:var(--serif);font-size:.82rem;line-height:1.58;color:#5b625d;white-space:pre-wrap;word-break:keep-all}
     .between-thought-source-locator{color:#8b928d;font-size:.66rem;font-weight:700}
     .between-thought-my-label{display:block;margin:1px 0 5px;color:#6d7b71;font-size:.65rem;font-weight:850;letter-spacing:.04em}
-    .between-curated-badge{display:inline-flex;align-items:center;gap:5px;margin:2px auto 0;padding:5px 9px;border-radius:999px;background:#eef5ef;color:#58705f;font-size:.65rem;font-weight:850}
     .between-mini-source{margin-bottom:7px;padding:8px 9px;border-radius:10px;background:#f4f6f1;border:1px solid #e1e5dd}
     .between-mini-source b{display:block;margin-bottom:3px;font-size:.67rem;color:#4f6556}
     .between-mini-source span{display:block;font-family:var(--serif);font-size:.75rem;line-height:1.48;color:#666d68}
@@ -3801,6 +3804,17 @@ function renderBetweenThoughtCard(f,slot){
   const d=fmt((f.date||f.createdAt||"").slice(0,10));
   return `<div class="between-thought-card"><div class="between-thought-meta"><span class="between-thought-label">${slot===0?"어느 날의 생각":"또 다른 날의 생각"}</span><span>${esc(d)}</span></div>${renderBetweenThoughtSource(f,full)}${parts.thought?`<div class="between-thought-text">${esc(parts.thought)}</div>`:(!parts.src&&!parts.quote?`<div class="between-thought-text">${esc(shown)}</div>`:"")}${parts.hasMore?`<button class="between-thought-expand" data-between-expand="${f.id}" type="button">${full?"접기":"생각 전체 보기"}</button>`:""}</div>`;
 }
+function renderBetweenReason(item){
+  // Only use saved reader-facing text. Never trigger a new paid run for an old pair.
+  const checks=[item.originalPairCheck,item.scoutPairCheck,item.generatorPairCheck,item.pairJudge];
+  const reason=[item.bridge,item.relation,item.reason]
+    .map(value=>typeof value==="string"?value.trim():"")
+    .find(text=>text && text!==String(item.question||"").trim() && !/^[a-z0-9_-]+$/i.test(text)
+      && !checks.some(check=>text===String(check?.reason||"").trim())
+      && !/requiresBoth|worksFrom[AB]Alone|pairNecessity|thirdThoughtPotential|createsThirdThought/i.test(text));
+  if(!reason)return '<p class="between-reason-missing">이 조합에는 저장된 추천 이유가 없습니다.</p>';
+  return '<div class="between-reason"><h3>두 생각을 함께 고른 이유 <small>AI 해석</small></h3><p>'+esc(reason)+'</p></div>';
+}
 function currentBetweenThoughtItem(){return state.betweenThoughts.items?.[state.betweenThoughts.index]||null}
 function setBetweenThoughtsNextButton(label="",show=false,disabled=false){
   const next=$("betweenThoughtsNext");if(!next)return;
@@ -3840,7 +3854,7 @@ function renderBetweenThoughts(){
   if(pair.length===2&&item?.question){
     const key=betweenThoughtPairKey(item.fragmentIds);
     if(key&&!bt.seenPairKeys.includes(key))bt.seenPairKeys.push(key);
-    box.innerHTML=notice+`<div class="between-thoughts-shell">${renderBetweenThoughtCard(pair[0],0)}<div class="between-thought-bridge"><span>🌱</span></div>${renderBetweenThoughtCard(pair[1],1)}<div style="text-align:center"><span class="between-curated-badge">✨ AI가 여러 생각 중 골라본 조합</span></div><div class="between-thought-prompt">두 생각 사이에 아직 쓰지 않은 이야기가 있을까요?</div><div class="between-thought-actions"><button class="btn primary" data-between-question type="button">✨ 이 두 생각 사이에서 질문 받기</button></div></div>`;
+    box.innerHTML=notice+`<div class="between-thoughts-shell">${renderBetweenThoughtCard(pair[0],0)}<div class="between-thought-bridge"><span>🌱</span></div>${renderBetweenThoughtCard(pair[1],1)}${renderBetweenReason(item)}<div class="between-thought-actions"><button class="btn primary" data-between-question type="button">이 두 생각을 잇는 질문 보기</button></div></div>`;
     setBetweenThoughtsNextButton(bt.pendingCount?`다음 질문 만들기 · AI (${bt.pendingCount})`:"＋ 새 후보 묶음 찾기",true,false);
     return;
   }
