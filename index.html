@@ -1007,6 +1007,41 @@
     .all-thread-fold-body{padding:0 10px 10px;border-top:1px solid var(--line)}
     .all-thread-fold-body .thread-index-list{margin-top:10px}
 
+/* Web clippings */
+    .web-box:empty{display:none}
+    .web-box,.web-saved{margin:10px 0;min-width:0}
+    .web-box .textarea{min-height:72px}
+    .web-form,.web-item{margin:8px 0;padding:12px;border-radius:15px;border:1px solid var(--line);background:var(--panel)}
+    .web-form>div,.web-tools{display:flex;align-items:center;gap:9px}
+    .web-form>div{margin:7px 0}
+    .web-form .input{min-width:0;flex:1;font-size:16px;line-height:1.4;min-height:46px}
+    .web-form .helper{display:block;line-height:1.55}
+    .web-card{display:flex;align-items:center;gap:12px;background:var(--accent3);border:1px solid var(--line);border-radius:13px;overflow:hidden;padding:12px;color:var(--text);text-decoration:none;text-align:left}
+    .web-card:focus-visible{outline:2px solid var(--accent)}
+    .web-card img{width:68px;height:76px;object-fit:cover;border-radius:9px;flex:none}
+    .web-copy{display:grid;min-width:0;gap:4px;overflow-wrap:anywhere;line-height:1.45}
+    .web-copy small,.web-visit{font-size:.73rem;color:var(--accent);font-weight:650}
+    .web-copy strong,.web-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+    .web-copy strong{font-size:.93rem}
+    .web-desc{font-size:.8rem;color:var(--text);opacity:.83;-webkit-line-clamp:3}
+    .web-tools{font-size:.76rem;color:var(--muted);flex-direction:row-reverse;justify-content:space-between;min-height:34px}
+    .web-tools button{flex-shrink:0;min-height:34px}
+    .web-item summary{font-size:.83rem;font-weight:650;color:var(--accent);cursor:pointer}
+    .web-item .input,.web-item .textarea{margin-top:9px;font-size:16px;line-height:1.45;min-height:46px}
+    .web-item .textarea{min-height:80px}
+    .web-row label.file-pick{margin-bottom:0;display:flex;align-items:center;justify-content:center}
+    .web-saved .note-quote{margin-top:8px;white-space:pre-line}
+    .web-row,.source-record-tools.web-row{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+    .web-row [data-web-toggle],.web-row .file-pick{font-size:.82rem;white-space:nowrap;text-align:center;padding:9px 11px}
+    .web-row .date-inline{margin-left:auto;gap:3px}
+    .web-row .date-input{width:126px;max-width:100%;font-size:.79rem;padding:7px}
+    .web-row [hidden]{display:none}
+    @media(max-width:480px){
+      .web-row .date-inline,.source-record-tools.web-row .date-inline{flex:1 0 100%;justify-content:flex-start;margin-top:2px}
+      .web-row .file-pick,.web-row [data-web-toggle]{flex:1;min-height:40px}
+      .web-card{gap:9px;padding:10px}
+      .web-card img{width:54px;height:64px}
+    }
   </style>
 </head>
 <body>
@@ -1237,12 +1272,13 @@
     </div>
 
     <div class="field">
-      <label>사진 · 음성 · 영상 · 기록 날짜 <span style="color:var(--muted);font-weight:500">(선택)</span></label>
-      <div class="capture-extra-row">
+      <label>파일 · 웹 링크 · 기록 날짜 <span style="color:var(--muted);font-weight:500">(선택)</span></label>
+      <div class="capture-extra-row web-row">
         <label class="btn file-pick">📎 파일 추가<input id="captureFiles" type="file" accept="image/*,audio/*,video/*" multiple></label>
+        <button type="button" class="btn soft" data-web-toggle="capture" aria-controls="captureWeb" aria-expanded="false">＋ 링크</button>
         <span class="date-inline">🗓 <input class="input date-input" type="date" id="captureDate" title="지난 날짜로 기록하려면 바꿔주세요"></span>
       </div>
-      <div class="selected-files" id="captureFileList"></div>
+      <div class="web-box" id="captureWeb" data-web-box="capture"></div><div class="selected-files" id="captureFileList"></div>
     </div>
 
     <div class="field capture-marking-field" id="captureMarkingField">
@@ -1434,6 +1470,7 @@
     <div class="field"><label for="editExternal">문장 · 장면 · 누군가의 말 <span style="color:var(--muted);font-weight:500">(선택)</span></label><textarea class="textarea" id="editExternal" placeholder="책의 문장, 영화의 대사 등"></textarea></div>
     <div class="field"><label for="editLocator">위치 / 페이지 <span style="color:var(--muted);font-weight:500">(선택)</span></label><input class="input" id="editLocator" placeholder="예: p.132 / 6화 / 12:31" /></div>
     <div class="field"><label for="editDate">날짜</label><input class="input" type="date" id="editDate" /></div>
+    <div class="field"><button type="button" class="btn soft" data-web-toggle="edit" aria-controls="editWeb" aria-expanded="false">＋ 링크</button><div class="web-box" id="editWeb" data-web-box="edit"></div></div>
     <div class="field" id="editAttachWrap"><label>첨부된 사진 · 음성 · 영상</label><div class="edit-attachments" id="editAttachments"></div></div>
     <div class="field"><label>연결된 책 · 영상 <span style="color:var(--muted);font-weight:500">(선택)</span></label>
       <div class="link-row">
@@ -3127,7 +3164,7 @@ function refreshOpenDetail(){
   try{
     if(state.openSourceId&&state.sources.some(s=>s.id===state.openSourceId)){
       const keep={q:$("sourceExternalText")?.value||"",t:$("sourceThought")?.value||"",l:$("sourceLocator")?.value||""};
-      openSource(state.openSourceId);
+      openSource(state.openSourceId,true);
       if($("sourceExternalText")){$("sourceExternalText").value=keep.q;$("sourceThought").value=keep.t;$("sourceLocator").value=keep.l}
     }
     if(state.openThreadId&&state.threads.some(t=>t.id===state.openThreadId)) openThread(state.openThreadId);
@@ -3226,9 +3263,10 @@ function thoughtStemCardHTML(f,startId){
       <span class="stem-date">${esc(fmt((f.date||f.createdAt||"").slice(0,10)))}</span>
       <span class="stem-badges">${f.id===startId?'<span class="stem-current">현재 생각</span>':""}${isTrash?'<span class="stem-trash">휴지통</span>':""}</span>
     </div>
-    ${f.externalText?`<blockquote class="stem-quote">${esc(f.externalText)}${f.locator?`<cite>${esc(f.locator)}</cite>`:""}</blockquote>`:""}
+    ${manualExcerpt(f)?`<blockquote class="stem-quote">${esc(manualExcerpt(f))}${f.locator?`<cite>${esc(f.locator)}</cite>`:""}</blockquote>`:""}
+    ${webCards(f)}
     ${f.betweenThoughtsQuestion?`<div class="between-card-question"><span class="between-card-question-label">🌿 두 생각 사이의 질문</span>${esc(f.betweenThoughtsQuestion)}</div>`:f.bloomingInterviewQuestion?`<div class="interview-card-question"><span class="interview-card-question-label">🎙️ 질문</span>${esc(f.bloomingInterviewQuestion)}</div>`:""}
-    ${text?`<div class="stem-text">${esc(text)}</div>`:`<div class="stem-text" style="color:var(--muted)">(내용 없음)</div>`}
+    ${text?`<div class="stem-text">${esc(text)}</div>`:f.webLinks?.length?"":`<div class="stem-text" style="color:var(--muted)">(내용 없음)</div>`}
     ${!f.bloomingInterviewQuestion&&!f.betweenThoughtsQuestion&&f.context?`<div class="stem-context">${esc(f.context)}</div>`:""}
     <div class="stem-meta">
       ${src?`<span class="tag">${sourceIcon(src.type)} ${esc(src.title)}</span>`:""}
@@ -3288,7 +3326,8 @@ function fragArchiveCard(f,q){
   const st=stampInfo(f);
   return `<article class="note" data-open-frag="${f.id}">
     ${continuedFromLine(f)}
-    ${f.externalText?`<blockquote class="note-quote">${mark(f.externalText,q)}${f.locator?`<cite>${esc(f.locator)}</cite>`:""}</blockquote>`:""}
+    ${manualExcerpt(f)?`<blockquote class="note-quote">${mark(manualExcerpt(f),q)}${f.locator?`<cite>${esc(f.locator)}</cite>`:""}</blockquote>`:""}
+    ${webCards(f)}
     ${f.betweenThoughtsQuestion?`<div class="between-card-question"><span class="between-card-question-label">🌿 두 생각 사이의 질문</span>${mark(f.betweenThoughtsQuestion,q)}</div>`:f.bloomingInterviewQuestion?`<div class="interview-card-question"><span class="interview-card-question-label">🎙️ 질문</span>${mark(f.bloomingInterviewQuestion,q)}</div>`:""}
     ${(f.thought||f.text)?`<p class="note-body">${mark(f.thought||f.text,q)}</p>`:""}
     ${!f.bloomingInterviewQuestion&&!f.betweenThoughtsQuestion&&f.context?`<div class="note-context">${mark(f.context,q)}</div>`:""}
@@ -3351,7 +3390,7 @@ function renderFragments(){
   if(lensSel!=="all")list=list.filter(f=>effectiveLens(f)===lensSel);
   if(state.fragStarOnly)list=list.filter(f=>f.starred);
   // 검색
-  if(ql)list=list.filter(f=>[...thoughtTopics(f),f.thought,f.text,f.externalText,f.context,f.locator,(state.sources.find(s=>s.id===f.sourceId)||{}).title].filter(Boolean).join(" ").toLowerCase().includes(ql));
+  if(ql)list=list.filter(f=>[...thoughtTopics(f),webSearchText(f),f.thought,f.text,f.externalText,f.context,f.locator,(state.sources.find(s=>s.id===f.sourceId)||{}).title].filter(Boolean).join(" ").toLowerCase().includes(ql));
 
   $("fragCount").textContent=`${list.length}개${q?` · "${q}" 검색`:""}`;
   const shown=list.slice(0,state.fragLimit);
@@ -4093,7 +4132,8 @@ function gardenDiscoveryFragmentHTML(f,{current=false}={}){
   const text=(f.thought||f.text||"").trim();
   return `<article class="garden-discovery-node ${current?"current":""}" data-edit-discovery-frag="${f.id}" role="button" tabindex="0">
     <span class="garden-discovery-node-head"><span class="garden-discovery-node-date">${esc(fmt((f.date||f.createdAt||"").slice(0,10)))}</span><span class="garden-discovery-node-edit">눌러서 수정</span></span>
-    ${f.externalText?`<blockquote class="garden-discovery-quote">${esc(f.externalText)}${f.locator?`<cite>${esc(f.locator)}</cite>`:""}</blockquote>`:""}
+    ${manualExcerpt(f)?`<blockquote class="garden-discovery-quote">${esc(manualExcerpt(f))}${f.locator?`<cite>${esc(f.locator)}</cite>`:""}</blockquote>`:""}
+    ${webCards(f)}
     ${f.betweenThoughtsQuestion?`<div class="between-card-question"><span class="between-card-question-label">🌿 두 생각 사이의 질문</span>${esc(f.betweenThoughtsQuestion)}</div>`:f.bloomingInterviewQuestion?`<div class="interview-card-question"><span class="interview-card-question-label">🎙️ 질문</span>${esc(f.bloomingInterviewQuestion)}</div>`:""}
     ${text?`<div class="garden-discovery-text">${esc(text)}</div>`:`<div class="garden-discovery-text" style="color:var(--muted)">(내용 없음)</div>`}
     ${!f.bloomingInterviewQuestion&&!f.betweenThoughtsQuestion&&f.context?`<div class="garden-discovery-context">${esc(f.context)}</div>`:""}
@@ -4214,7 +4254,7 @@ function sourceQuickCaptureDefaultDate(s){
   const latest=sourceFragments(s?.id).slice().sort((a,b)=>String(b.createdAt||b.updatedAt||"").localeCompare(String(a.createdAt||a.updatedAt||"")))[0];
   return (latest?.date||latest?.createdAt||"").slice(0,10)||today();
 }
-function openSource(id){
+function openSource(id,refresh=false){
   state.pendingFiles.source=[];state.openSourceId=id;const s=state.sources.find(x=>x.id===id);if(!s)return;
   $("libraryIndex").classList.add("hidden");$("sourceDetail").classList.remove("hidden");
   const fs=sourceFragments(id),quickDate=sourceQuickCaptureDefaultDate(s);
@@ -4224,15 +4264,17 @@ function openSource(id){
       <div class="eyebrow">한 줄 + 나의 한 줄</div>
       <div class="field"><label>${srcType(s)==="book"?"책에서 남은 문장":"장면·대사·핵심 내용"} <span style="color:var(--muted);font-weight:500">(선택)</span></label><textarea class="textarea" id="sourceExternalText" placeholder="${srcType(s)==="book"?"놓치고 싶지 않은 한 줄":"기억하고 싶은 장면이나 말"}"></textarea><input class="input locator-inline" id="sourceLocator" placeholder="${srcType(s)==="book"?"🗓 p.132 (위치)":"🗓 6화 / 12:31 (위치)"}"></div>
       <div class="field"><label>나의 한 줄</label><textarea class="textarea" id="sourceThought" placeholder="그래서 나는 무엇을 생각했나요?"></textarea></div>
-      <div class="attachment-tools source-record-tools">
+      <div class="attachment-tools source-record-tools web-row">
         <label class="btn file-pick">📎 사진·음성·영상<input id="sourceFiles" type="file" accept="image/*,audio/*,video/*" multiple></label>
+        <button type="button" class="btn soft" data-web-toggle="source" aria-controls="sourceWeb" aria-expanded="false">＋ 링크</button>
         <span class="date-inline" title="기록 날짜는 언제든 바꿀 수 있어요">🗓 <input class="input date-input" type="date" id="sourceRecordDate" value="${esc(quickDate)}"></span>
       </div>
-      <div class="selected-files" id="sourceFileList"></div>
+      <div class="web-box" id="sourceWeb" data-web-box="source"></div><div class="selected-files" id="sourceFileList"></div>
       <div style="display:flex;justify-content:flex-end;margin-top:9px"><button class="btn primary" data-save-source-fragment="${s.id}" type="button">생각 남기기</button></div>
     </div>
     <div class="section"><div class="section-head"><div><h2>쌓인 생각</h2><p>같은 작품을 다시 볼 때마다 여기로 돌아옵니다.</p></div></div>
     <div>${fs.length?fs.map(fragmentCard).join(""):empty("✦","아직 생각이 없어요.","문장을 수집하는 데서 끝내지 말고, 그 아래 내 생각 한 줄을 붙여보세요.")}</div></div>`;
+  if(refresh&&webEditors.source)renderArticles("source");else resetArticles("source");
   setTimeout(()=>{$("sourceFiles")?.addEventListener("change",e=>setPendingFiles("source",e.target.files));renderPendingFiles("source")},0);
 }
 function sourceFragments(id){return state.fragments.filter(f=>f.sourceId===id)}
@@ -4411,7 +4453,7 @@ function runSearch(){
   const q=$("searchInput").value.trim().toLowerCase(),box=$("searchResults");
   if(!q){box.innerHTML=`<div class="helper" style="padding:10px 2px;color:var(--muted)">검색어를 입력하세요.</div>`;return}
   const has=v=>(v||"").toLowerCase().includes(q);
-  const frags=state.fragments.filter(f=>{const s=state.sources.find(x=>x.id===f.sourceId);return has(f.thought)||has(f.text)||has(f.externalText)||has(f.locator)||has(f.context)||has(f.choice)||(s&&has(s.title))});
+  const frags=state.fragments.filter(f=>{const s=state.sources.find(x=>x.id===f.sourceId);return has(f.thought)||has(f.text)||has(webSearchText(f))||has(f.externalText)||has(f.locator)||has(f.context)||has(f.choice)||(s&&has(s.title))});
   const srcs=state.sources.filter(s=>has(s.title)||has(s.creator)||has(s.platform));
   const ths=state.threads.filter(t=>has(t.title)||has(t.question));
   const prjs=state.projects.filter(p=>has(p.title));
@@ -4484,7 +4526,8 @@ function openEditFragment(fid){
   $("editFragmentId").value=f.id;
   updateThoughtTopics(f);
   $("editThought").value=f.thought||f.text||"";
-  $("editExternal").value=f.externalText||"";
+  resetArticles("edit",f.webLinks);
+  $("editExternal").value=manualExcerpt(f);
   $("editLocator").value=f.locator||"";
   $("editDate").value=(f.date||f.createdAt||"").slice(0,10)||today();
   state.editSourceId=f.sourceId||"";
@@ -4623,7 +4666,8 @@ function openRelatedPreview(targetId,{mode="fragment",currentId=null,threadId=nu
       <span class="chip">${fragIcon(f.type)} ${esc(st.main)}</span>${lensBadge(f)}${f.starred?'<span class="chip">★ 중요</span>':""}
       ${src?`<span class="chip">${sourceIcon(src.type)} ${esc(src.title)}</span>`:""}
     </div>
-    ${f.externalText?`<blockquote class="related-preview-quote">${esc(f.externalText)}${f.locator?`<cite>${esc(f.locator)}</cite>`:""}</blockquote>`:""}
+    ${manualExcerpt(f)?`<blockquote class="related-preview-quote">${esc(manualExcerpt(f))}${f.locator?`<cite>${esc(f.locator)}</cite>`:""}</blockquote>`:""}
+    ${webCards(f)}
     ${(f.thought||f.text)?`<div class="related-preview-thought">${esc(f.thought||f.text)}</div>`:""}
     ${f.context?`<div class="related-preview-context">${esc(f.context)}</div>`:""}
     ${attachmentsHTML(f.attachments||[])}
@@ -4673,8 +4717,12 @@ function renderEditLens(){
 }
 async function saveEditFragment(){
   const f=state.fragments.find(x=>x.id===$("editFragmentId").value);if(!f)return;
+  const fields=articleFields("edit",$("editExternal").value);
+  if(f.webLinks?.length&&!fields.externalText&&!$("editThought").value.trim()&&!state.editAttachments?.length){
+    return toast("링크를 모두 지우려면 생각을 한 줄 남겨주세요. 기록 전체를 지우려면 휴지통을 이용해 주세요.");
+  }
   f.thought=$("editThought").value.trim();delete f.text;
-  f.externalText=$("editExternal").value.trim();
+  Object.assign(f,fields);
   f.locator=$("editLocator").value.trim();
   f.date=$("editDate").value||f.date||today();
   const sid=state.editSourceId||"";
@@ -4697,7 +4745,8 @@ function fragmentCard(f,compact=false,opts={}){
     : `<button class="note-act" data-link="${f.id}" type="button">연결</button>`;
   return `<article class="note">
     ${continuedFromLine(f)}
-    ${f.externalText?`<blockquote class="note-quote">${esc(f.externalText)}${f.locator?`<cite>${esc(f.locator)}</cite>`:""}</blockquote>`:""}
+    ${manualExcerpt(f)?`<blockquote class="note-quote">${esc(manualExcerpt(f))}${f.locator?`<cite>${esc(f.locator)}</cite>`:""}</blockquote>`:""}
+    ${webCards(f)}
     ${f.betweenThoughtsQuestion?`<div class="between-card-question"><span class="between-card-question-label">🌿 두 생각 사이의 질문</span>${esc(f.betweenThoughtsQuestion)}</div>`:f.bloomingInterviewQuestion?`<div class="interview-card-question"><span class="interview-card-question-label">🎙️ 질문</span>${esc(f.bloomingInterviewQuestion)}</div>`:""}
     ${f.thought||f.text?`<p class="note-body">${esc(f.thought||f.text||"")}</p>`:""}
     ${!f.bloomingInterviewQuestion&&!f.betweenThoughtsQuestion&&f.context?`<div class="note-context">${esc(f.context)}</div>`:""}
@@ -5229,11 +5278,187 @@ function writeCaptureDraftStore(store){
     else localStorage.removeItem(CAPTURE_DRAFT_KEY);
   }catch(_){}
 }
+// Public article attachments. The same clipping is available to older indexers
+// under externalText, never under the author's thought. URLs and images stay out.
+const webEditors={};
+function articleAddress(value){
+  let url;
+  try{url=new URL(String(value||"").trim())}catch{throw Error("https://로 시작하는 웹페이지 주소를 입력해 주세요.")}
+  const host=url.hostname.replace(/\.$/,"");
+  if(/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|youtube\.co\.kr)$/i.test(host))throw Error("유튜브 영상은 기존 Library에서 추가해 주세요.");
+  if(!/^https?:$/.test(url.protocol)||url.username||url.password||url.port||url.href.length>2048||
+     !/^[a-z0-9.-]+\.[a-z]{2,63}$/.test(host)||/\.(local|internal|lan|home|test|invalid|onion|localhost)$/.test(host))
+    throw Error("공개된 웹 문서의 주소를 확인해 주세요.");
+  return url;
+}
+function articleKey(address){
+  const url=articleAddress(address);
+  for(const k of [...url.searchParams.keys()])if(/^(utm_|fbclid$|gclid$)/i.test(k))url.searchParams.delete(k);
+  url.hash="";return url.href;
+}
+function cleanArticle(a){
+  const url=articleAddress(a.url);
+  const str=(key,n)=>String(a[key]||"").trim().slice(0,n);
+  return {url:url.href,title:str("title",180),site:str("site",60),date:str("date",10),
+    summary:str("summary",240),origin:a.origin==="excerpt"?"excerpt":"description",
+    quote:str("quote",600),thumb:typeof a.thumb==="string"&&a.thumb.length<16000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.thumb)?a.thumb:""};
+}
+function articleList(items){
+  const out=[];
+  for(const item of Array.isArray(items)?items.slice(0,3):[]){try{out.push(cleanArticle(item))}catch{}}
+  return out;
+}
+function articleCitations(items){
+  return items.map(a=>["[웹 자료 · "+[a.site||new URL(a.url).hostname,a.date,a.title].filter(Boolean).join(" · ")+"]",
+    a.quote?"발췌: "+a.quote:"",a.summary?(a.origin==="excerpt"?"도입부: ":"페이지 설명: ")+a.summary:""].filter(Boolean).join("\n")).join("\n\n");
+}
+function manualExcerpt(f){
+  const raw=f.externalText||"",tail=articleCitations(articleList(f.webLinks));
+  if(tail&&raw===tail)return "";
+  return tail&&raw.endsWith("\n\n"+tail)?raw.slice(0,-tail.length-2):raw;
+}
+function webSearchText(f){return Array.isArray(f.webLinks)?f.webLinks.map(a=>a?.url||"").join(" "):""}
+function articleCard(a){
+  const host=new URL(a.url).hostname.replace(/^www\./,"");
+  const meta=[a.site,a.date].filter(Boolean).join(" · ");
+  return '<a class="web-card" href="'+esc(a.url)+'" rel="noopener noreferrer" target="_blank">'+
+    (a.thumb?'<img width="70" height="76" loading="lazy" alt="" src="'+esc(a.thumb)+'">':"")+
+    '<span class="web-copy"><small>'+esc(meta||host)+'</small><strong>'+esc(a.title||host)+'</strong>'+
+    (a.summary?'<span class="web-desc">'+(a.origin==="excerpt"?"본문 일부 · ":"페이지 설명 · ")+esc(a.summary)+'</span>':"")+
+    '<span class="web-visit">'+esc(host)+' · 원문 열기 ↗</span></span></a>';
+}
+function webCards(f){
+  return articleList(f.webLinks).map(a=>'<div class="web-saved">'+articleCard(a)+(a.quote?'<blockquote class="note-quote">'+esc(a.quote)+'</blockquote>':"")+'</div>').join("");
+}
+function resetArticles(kind,items=[],draft=""){
+  webEditors[kind]={items:articleList(items),draft:String(draft||"").slice(0,2048),open:!!draft,work:new Map()};
+  renderArticles(kind);
+}
+function rememberArticles(kind){if(kind==="capture"&&$("captureDialog").open)saveCaptureDraft()}
+function renderArticles(kind){
+  const el=$(kind+"Web"),editor=webEditors[kind];if(!el||!editor)return;
+  const toggle=document.querySelector('[data-web-toggle="'+kind+'"]');
+  if(toggle){toggle.hidden=editor.items.length>=3;toggle.textContent=editor.open?"입력 취소":"＋ 링크";toggle.setAttribute("aria-expanded",String(editor.open))}
+  el.innerHTML=editor.items.map((a,i)=>{
+    const busy=editor.work.has(a);
+    return '<section class="web-item" data-web-item="'+i+'">'+articleCard(a)+
+      '<div class="web-tools"><button type="button" class="text-btn danger-text" data-web-remove="'+i+'">삭제</button>'+
+      (busy?'<span role="status">정보를 불러오는 중…</span>':!a.title&&!a.summary?'<span>주소만으로도 저장할 수 있어요.</span>':"")+'</div>'+
+      '<details '+(!busy&&!a.title&&!a.summary?'open':'')+'><summary>'+(a.quote?"발췌문 · 제목 수정":"발췌문 추가 · 제목 수정")+'</summary>'+
+      '<input class="input" aria-label="문서 제목" placeholder="문서 제목 (선택)" maxlength="180" data-web-field="title" value="'+esc(a.title)+'">'+
+      '<textarea class="textarea" aria-label="문서에서 발췌한 문장" placeholder="기억하고 싶은 문장을 붙여넣으세요." maxlength="600" data-web-field="quote">'+esc(a.quote)+'</textarea></details></section>';
+  }).join("")+(editor.open?'<div class="web-form"><label for="'+kind+'WebInput">뉴스 · 블로그 · 브런치</label>'+
+    '<div><input class="input" id="'+kind+'WebInput" type="url" inputmode="url" autocapitalize="off" autocomplete="off" maxlength="2048" placeholder="https://…" value="'+esc(editor.draft)+'">'+
+    '<button type="button" class="btn soft" data-web-add>첨부</button></div><span class="helper" role="status">공개 웹 문서만 첨부해 주세요. 유튜브는 Library에서 추가합니다.</span></div>':"");
+}
+async function webThumbnail(data){
+  if(typeof data!=="string"||data.length>615000||!/^data:image\/(png|webp|jpeg);base64,/.test(data))return "";
+  const image=new Image();image.src=data;await image.decode();
+  if(image.width*image.height>16000000)return "";
+  const c=document.createElement("canvas");c.width=160;c.height=160;
+  const s=Math.min(image.width,image.height);
+  c.getContext("2d").drawImage(image,(image.width-s)/2,(image.height-s)/2,s,s,0,0,160,160);
+  const jpg=c.toDataURL("image/jpeg",.64);return jpg.length<16000?jpg:"";
+}
+async function enrichArticle(a,editor,kind){
+  let timer;
+  try{
+    if(!state.firebase.connected||!state.firebase.user||state.firebase.user.isAnonymous)return;
+    const data=await Promise.race([callFn("thoughtIndexFragment",{action:"webPreview",url:a.url}),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(null),9500)})]);
+    if(!data||data.unavailable||webEditors[kind]!==editor||!editor.items.includes(a))return;
+    if(data.youtube){
+      editor.items.splice(editor.items.indexOf(a),1);
+      toast("유튜브는 Library에서 추가해 주세요.");return;
+    }
+    const next=cleanArticle({...data,url:a.url});
+    for(const key of ["title","site","summary","origin","date"])if(key!=="title"||!a.title)a[key]=next[key];
+    if(data.picture)a.thumb=await webThumbnail(data.picture);
+  }catch{/* An unreachable page never prevents saving a URL. */}
+  finally{clearTimeout(timer)}
+}
+function addArticle(kind){
+  const ed=webEditors[kind],box=$(kind+"Web");
+  try{
+    const a=cleanArticle({url:ed.draft});
+    if(ed.items.some(item=>articleKey(item.url)===articleKey(a.url)))throw Error("이미 첨부한 링크입니다.");
+    if(ed.items.length>=3)throw Error("링크는 한 글에 3개까지 첨부할 수 있습니다.");
+    ed.items.push(a);ed.draft="";ed.open=false;
+    const work=enrichArticle(a,ed,kind).finally(()=>{
+      ed.work.delete(a);
+      if(webEditors[kind]!==ed)return;
+      rememberArticles(kind);
+      const current=$(kind+"Web"),index=ed.items.indexOf(a);
+      if(index<0){renderArticles(kind);return}
+      const item=current?.querySelector('[data-web-item="'+index+'"]');
+      if(!item)return;
+      const status=item.querySelector('[role="status"]'),input=item.querySelector('[data-web-field="title"]');
+      if(status){
+        if(!a.title&&!a.summary){status.textContent="주소만으로도 저장할 수 있어요.";item.querySelector("details").open=true}
+        else status.remove();
+      }
+      if(input!==document.activeElement&&!input.value)input.value=a.title;
+      item.querySelector(".web-card").outerHTML=articleCard(a);
+    });
+    ed.work.set(a,work);renderArticles(kind);rememberArticles(kind);return true;
+  }catch(e){
+    const hint=box.querySelector(".web-form [role=status]");
+    if(hint){hint.textContent=e.message;hint.classList.add("danger-text")}
+    $(kind+"WebInput")?.focus();return false;
+  }
+}
+function articleFields(kind,manual){
+  const ed=webEditors[kind];
+
+  const webLinks=articleList(ed.items);
+  return {webLinks,externalText:[manual.trim(),articleCitations(webLinks)].filter(Boolean).join("\n\n")};
+}
+async function withArticles(kind,save,button){
+  const ed=webEditors[kind];if(!ed||ed.saving)return;
+  if(ed.draft.trim()&&!addArticle(kind))return;
+  ed.saving=true;const text=button.textContent;
+  button.disabled=true;
+  try{
+    if(ed.work.size){
+      button.textContent="링크 확인 중…";
+      await Promise.all([...ed.work.values()]);
+    }
+    if(ed!==webEditors[kind]||!button.isConnected||button.closest("dialog:not([open])"))return;
+    if(ed.draft.trim()||ed.work.size){toast("링크 확인 후 다시 저장해 주세요.");return}
+    await save();
+  }finally{ed.saving=false;button.disabled=false;button.textContent=text}
+}
+document.addEventListener("click",e=>{
+  const opener=e.target.closest("[data-web-toggle]");
+  const kind=opener?.dataset.webToggle||e.target.closest("[data-web-box]")?.dataset.webBox;
+  const ed=webEditors[kind];if(!ed)return;
+  if(opener){
+    ed.open=!ed.open;
+    if(!ed.open){ed.draft="";rememberArticles(kind)}
+    renderArticles(kind);$(kind+"WebInput")?.focus();return;
+  }
+  if(e.target.closest("[data-web-add]")){addArticle(kind);return}
+  const rm=e.target.closest("[data-web-remove]");
+  if(rm){const [a]=ed.items.splice(Number(rm.dataset.webRemove),1);ed.work.delete(a);renderArticles(kind);rememberArticles(kind)}
+});
+document.addEventListener("input",e=>{
+  const kind=e.target.closest("[data-web-box]")?.dataset.webBox,ed=webEditors[kind];if(!ed)return;
+  if(e.target.id===kind+"WebInput")ed.draft=e.target.value;
+  const key=e.target.dataset.webField;
+  if(key==="title"||key==="quote")ed.items[Number(e.target.closest("[data-web-item]").dataset.webItem)][key]=e.target.value;
+  rememberArticles(kind);
+});
+document.addEventListener("keydown",e=>{
+  const kind=e.target.closest("[data-web-box]")?.dataset.webBox;
+  if(kind&&e.target.id===kind+"WebInput"&&e.key==="Enter"&&!e.isComposing){e.preventDefault();addArticle(kind)}
+});
+
 function saveCaptureDraft(ctx=state.pendingSlot){
   try{
     const key=captureDraftContextKey(ctx),store=captureDraftStore();
     const draft={t:$("captureText").value,e:$("captureExternal").value,l:$("captureLocator").value,d:$("captureDate").value||today(),at:Date.now()};
-    if(draft.t||draft.e||draft.l)store[key]=draft;else delete store[key];
+    draft.links=articleList(webEditors.capture?.items);draft.address=webEditors.capture?.draft||"";
+    if(draft.t||draft.e||draft.l||draft.links.length||draft.address)store[key]=draft;else delete store[key];
     writeCaptureDraftStore(store);
   }catch(_){}
 }
@@ -5310,6 +5535,7 @@ function openCapture(prefill="",ctx=null){
     qb.innerHTML=`<span class="cq-label">${label}</span><p class="serif">${isChild?"“":""}${esc(ctx.prompt)}${isChild?"”":""}</p>`;qb.classList.remove("hidden")
   }
   else qb.classList.add("hidden");
+  resetArticles("capture");
   $("captureText").value=prefill;
   $("captureExternal").value="";
   $("captureLocator").value="";
@@ -5320,23 +5546,24 @@ function openCapture(prefill="",ctx=null){
   resetCaptureMarking();
   if(!prefill){
     const d=loadCaptureDraft(ctx);
-    if(d&&(d.t||d.e||d.l)){
+    if(d&&(d.t||d.e||d.l||d.links?.length||d.address)){
+      resetArticles("capture",d.links,d.address);
       $("captureText").value=d.t||"";$("captureExternal").value=d.e||"";$("captureLocator").value=d.l||"";$("captureDate").value=d.d||today();
       if(d.e||d.l)$("externalWrap").classList.remove("hidden");
     }
   }
   $("captureDialog").showModal();
   setTimeout(growAll,0);
-  setTimeout(()=>$("captureText").focus(),60);
+  setTimeout(()=>{if($("captureDialog").open&&!$("captureWeb").contains(document.activeElement))$("captureText").focus()},60);
 }
 async function saveCapture(){
-  const thought=$("captureText").value.trim(),externalText=$("captureExternal").value.trim();
+  const thought=$("captureText").value.trim(),{webLinks,externalText}=articleFields("capture",$("captureExternal").value);
   if(!thought&&!externalText&&!state.pendingFiles.capture.length)return toast("한 줄이나 미디어 하나는 남겨주세요.");
   const ctx=state.pendingSlot;
   const previousBlooming=ctx?.kind==="spark"?bloomingPreviousAnswers(ctx):[];
   const createdAt=new Date().toISOString();
   const f={
-    id:uid(),type:"thought",thought,externalText,locator:$("captureLocator").value.trim(),
+    id:uid(),type:"thought",thought,externalText,webLinks,locator:$("captureLocator").value.trim(),
     context:(ctx&&ctx.kind==="spark")?("Q. "+ctx.prompt):(ctx&&ctx.kind==="weekly-theme")?`주간 생각 정원 리포트 · #${ctx.theme||""}`:"",
     ...(ctx&&(ctx.kind==="continue"||ctx.kind==="thread-child")?{continuedFrom:[ctx.fromId]}:{}),
     ...(ctx&&ctx.kind==="spark"?{bloomingQuestionKey:ctx.sparkKey||"",bloomingQuestion:ctx.prompt,bloomingQuestionCategory:ctx.category||"",bloomingAnsweredAt:createdAt}:{}),
@@ -5648,9 +5875,9 @@ async function saveSource(){
   }
 }
 async function saveSourceFragment(sourceId){
-  const thought=$("sourceThought").value.trim(),externalText=$("sourceExternalText").value.trim();
+  const thought=$("sourceThought").value.trim(),{webLinks,externalText}=articleFields("source",$("sourceExternalText").value);
   if(!thought&&!externalText&&!state.pendingFiles.source.length)return toast("문장·생각·미디어 중 하나는 남겨주세요.");
-  const f={id:uid(),type:"source",sourceId,externalText,locator:$("sourceLocator").value.trim(),thought,threadIds:[],attachments:[],date:$("sourceRecordDate")?.value||today(),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+  const f={id:uid(),type:"source",sourceId,externalText,webLinks,locator:$("sourceLocator").value.trim(),thought,threadIds:[],attachments:[],date:$("sourceRecordDate")?.value||today(),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
   try{
     if(state.pendingFiles.source.length)f.attachments=await uploadFiles(state.pendingFiles.source,f.id,"source");
     state.fragments.unshift(f);await persist("fragments",f);requestFragmentIndex(f.id);state.pendingFiles.source=[];openSource(sourceId);renderHome();renderGarden();toast("이 작품에 생각을 하나 더 쌓았습니다.");
@@ -6142,6 +6369,7 @@ async function importData(file){try{
 
 document.addEventListener("close",()=>{if(state.view==="capture")resetScroll()},true);
 document.addEventListener("click",async e=>{
+  if(e.target.closest(".web-card,[data-web-box],[data-web-toggle]"))return;
   const bookMore=e.target.closest("[data-book-search-more]");if(bookMore){const q=$("apiSearchQuery").value.trim();if(q)return searchBooksCombined(q,{append:true})}
   const apiResult=e.target.closest("[data-api-result-index]");if(apiResult)return applyApiResultByIndex(apiResult.dataset.apiResultIndex);
   const n=e.target.closest("[data-view-target]");if(n)return setView(n.dataset.viewTarget);
@@ -6180,7 +6408,7 @@ document.addEventListener("click",async e=>{
   if(e.target.closest("#weeklyGardenReportAdd"))return addWeeklyGardenThemeThought();
   const be=e.target.closest("[data-between-expand]");if(be){state.betweenThoughts.expanded[be.dataset.betweenExpand]=!state.betweenThoughts.expanded[be.dataset.betweenExpand];renderBetweenThoughts();return}
   if(e.target.closest("[data-between-question]"))return openBetweenThoughtsQuestion();
-  const ss=e.target.closest("[data-save-source-fragment]");if(ss)return saveSourceFragment(ss.dataset.saveSourceFragment);
+  const ss=e.target.closest("[data-save-source-fragment]");if(ss)return withArticles("source",()=>saveSourceFragment(ss.dataset.saveSourceFragment),ss);
   const ot=e.target.closest("[data-open-thread]");if(ot){if(state.view!=="garden")setView("garden");return openThread(ot.dataset.openThread)}
   if(e.target.closest("#gardenUnnamedStemSummary"))return openUnnamedStems();
   const uos=e.target.closest("[data-open-unnamed-stem]");if(uos)return openUnnamedStemDetail(uos.dataset.openUnnamedStem);
@@ -6291,7 +6519,7 @@ $("sheetSettings").addEventListener("click",()=>{
 });
 $("betweenThoughtsNext").addEventListener("click",nextBetweenThoughtsPair);
 $("newSource").addEventListener("click",()=>openSourceDialog());$("newThread").addEventListener("click",()=>openThreadDialog());$("newProject").addEventListener("click",()=>openProjectDialog());$("studioFindPath").addEventListener("click",()=>openStudioPathDialog());
-$("saveCapture").addEventListener("click",saveCapture);$("saveBloomingReflection").addEventListener("click",saveBloomingReflection);["captureText","captureExternal","captureLocator"].forEach(id=>$(id).addEventListener("input",()=>saveCaptureDraft()));$("captureDate").addEventListener("change",()=>saveCaptureDraft());$("saveSource").addEventListener("click",saveSource);$("saveThread").addEventListener("click",saveThread);$("saveProject").addEventListener("click",saveProject);
+$("saveCapture").addEventListener("click",e=>withArticles("capture",saveCapture,e.currentTarget));$("saveBloomingReflection").addEventListener("click",saveBloomingReflection);["captureText","captureExternal","captureLocator"].forEach(id=>$(id).addEventListener("input",()=>saveCaptureDraft()));$("captureDate").addEventListener("change",()=>saveCaptureDraft());$("saveSource").addEventListener("click",saveSource);$("saveThread").addEventListener("click",saveThread);$("saveProject").addEventListener("click",saveProject);
 $("captureStarToggle").addEventListener("click",()=>{captureMarking.starred=!captureMarking.starred;renderCaptureMarking()});
 $("captureLensRow").addEventListener("click",e=>{const btn=e.target.closest("[data-capture-lens]");if(!btn)return;const id=btn.dataset.captureLens;captureMarking.lens=captureMarking.lens===id?null:id;renderCaptureMarking()});
 $("captureFiles").addEventListener("change",e=>setPendingFiles("capture",e.target.files));
@@ -6304,7 +6532,7 @@ $("afterDone").addEventListener("click",()=>{$("afterSaveDialog").close();toast(
 $("afterLibrary").addEventListener("click",()=>{const fid=$("afterSaveFragmentId").value;$("afterSaveDialog").close();openSourceLinkDialog(fid)});
 $("afterThread").addEventListener("click",()=>{const fid=$("afterSaveFragmentId").value;$("afterSaveDialog").close();openLinkDialog(fid)});
 $("openToday").addEventListener("click",()=>{renderTodayDialog();$("todayDialog").showModal()});
-$("sheetSearch").addEventListener("click",openSearch);$("searchInput").addEventListener("input",runSearch);$("saveEditFragment").addEventListener("click",saveEditFragment);
+$("sheetSearch").addEventListener("click",openSearch);$("searchInput").addEventListener("input",runSearch);$("saveEditFragment").addEventListener("click",e=>withArticles("edit",saveEditFragment,e.currentTarget));
 $("editSourceBtn").addEventListener("click",()=>{$("editSourceSearch").value="";renderEditSourceList();$("editSourcePicker").showModal()});
 $("editSourceClear").addEventListener("click",()=>{state.editSourceId="";renderEditSource()});
 $("editSourceSearch").addEventListener("input",renderEditSourceList);
