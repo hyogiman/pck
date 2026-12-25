@@ -1,4 +1,4 @@
 {
-  "release": "combined-search-season-01",
-  "functions": ["findRelatedFragments","studioGardenerUsage"]
+  "release": "between-single-run-01",
+  "functions": ["betweenThoughtsCurateV2"]
 }

@@ -11,6 +11,7 @@
  * - discovery/index hints -> original-text verification -> Terra generation -> final Luna judge
  * - questions are generated one at a time; pending pairs stay queued without Terra calls
  */
+const { beginWork, saveWork } = require("./between-work");
 const crypto = require("node:crypto");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { logger } = require("firebase-functions");
@@ -343,8 +344,8 @@ async function generateQuestion(request, pair) {
   });
 }
 
-async function persistQueue(queueRef, state) {
-  await queueRef.set({
+function queuePatch(state) {
+  return {
     queueSchemaVersion: BETWEEN_V2_QUEUE_SCHEMA_VERSION,
     engineVersion: 2,
     curationId: String(state.curationId || ""),
@@ -361,7 +362,7 @@ async function persistQueue(queueRef, state) {
     items: [],
     lastAction: String(state.lastAction || "load"),
     lastUsage: state.lastUsage || null
-  }, { merge: true });
+  };
 }
 
 function responseFromState(state, extras = {}) {
@@ -396,7 +397,7 @@ const betweenThoughtsCurateV2 = onCall({
   }
 
   const requestedAction = String(request.data?.action || "").trim();
-  const action = ["load", "next", "new-batch"].includes(requestedAction) ? requestedAction : "load";
+  const action = ["load", "next", "new-batch", "status"].includes(requestedAction) ? requestedAction : "status";
   const rawIds = Array.isArray(request.data?.candidateIds) ? request.data.candidateIds : [];
   const candidateIds = [...new Set(rawIds.slice(0, MAX_CANDIDATES).map((id, index) => safeId(id, `생각 조각 ${index + 1}`)))];
   if (candidateIds.length < 2) {
@@ -405,208 +406,226 @@ const betweenThoughtsCurateV2 = onCall({
 
   const clientExcluded = uniquePairKeys(Array.isArray(request.data?.excludePairKeys) ? request.data.excludePairKeys : [], 60);
   const queueRef = userRef.collection("aiBetweenThoughtsCurations").doc(V2_QUEUE_DOC_ID);
-  const queueSnap = await queueRef.get();
-  const cache = queueSnap.exists ? queueSnap.data() || {} : {};
+  const claim = await beginWork(db,queueRef,action,request.data?.queueVersion);
+  const {cache,version,work} = claim;
+  if (claim.pending) return {enabled:true,pending:true,queueVersion:version};
 
-  const allNeededIds = [...new Set([...candidateIds, ...cachePairIds(cache)])].slice(0, 40);
-  const validIds = await existingValidIds(userRef, allNeededIds);
-  let dismissedPairKeys = uniquePairKeys([...(Array.isArray(cache.dismissedPairKeys) ? cache.dismissedPairKeys : []), ...clientExcluded], 80);
-  let excluded = new Set(dismissedPairKeys);
-  let activeItem = normalizeActiveItem(cache.activeItem, validIds, excluded);
-  let pendingPairs = normalizePendingPairs(cache.pendingPairs, validIds, excluded, BETWEEN_V2_MAX_PENDING_PAIRS);
-  let curationId = String(cache.curationId || "");
-  let generatedAtMs = Number(cache.generatedAtMs || 0);
-  let noPairReason = String(cache.noPairReason || "");
+  // Stage the result locally. Publish the queue and release its lease atomically.
+  let patch = {};
+  const stageQueue = state => { patch = queuePatch(state); };
+  async function run() {
+    const allNeededIds = [...new Set([...candidateIds, ...cachePairIds(cache)])].slice(0, 40);
+    const validIds = await existingValidIds(userRef, allNeededIds);
+    let dismissedPairKeys = uniquePairKeys([...(Array.isArray(cache.dismissedPairKeys) ? cache.dismissedPairKeys : []), ...clientExcluded], 80);
+    let excluded = new Set(dismissedPairKeys);
+    let activeItem = normalizeActiveItem(cache.activeItem, validIds, excluded);
+    let pendingPairs = normalizePendingPairs(cache.pendingPairs, validIds, excluded, BETWEEN_V2_MAX_PENDING_PAIRS);
+    let curationId = String(cache.curationId || "");
+    let generatedAtMs = Number(cache.generatedAtMs || 0);
+    let noPairReason = String(cache.noPairReason || "");
 
-  const state = () => ({
-    activeItem,
-    pendingPairs,
-    dismissedPairKeys,
-    curationId,
-    generatedAtMs,
-    noPairReason,
-    candidateIds,
-    lastAction: action
-  });
+    const state = () => ({
+      activeItem,
+      pendingPairs,
+      dismissedPairKeys,
+      curationId,
+      generatedAtMs,
+      noPairReason,
+      candidateIds,
+      lastAction: action
+    });
 
-  logger.info("Between v2 lifecycle request", {
-    uid,
-    action,
-    candidateCount: candidateIds.length,
-    active: Boolean(activeItem),
-    pendingCount: pendingPairs.length,
-    queueExists: queueSnap.exists
-  });
+    logger.info("Between v2 lifecycle request", {
+      uid,
+      action,
+      candidateCount: candidateIds.length,
+      active: Boolean(activeItem),
+      pendingCount: pendingPairs.length,
+      queueExists: !!cache.curationId
+    });
 
-  if (action === "load") {
-    if (activeItem || pendingPairs.length) {
-      await persistQueue(queueRef, state());
-      return responseFromState(state(), { cached: true });
+    if (!work) {
+      return responseFromState(state(), {cached:true, extra:{previousFailed:!!claim.failed}});
     }
-    // Once a V2 lifecycle exists, merely reopening the lounge never spends again.
-    if (queueSnap.exists && (cache.engineVersion === 2 || cache.queueSchemaVersion === BETWEEN_V2_QUEUE_SCHEMA_VERSION || cache.curationId || cache.generatedAtMs)) {
+
+    if (action === "next") {
+      if (activeItem) {
+        const oldKey = pairKey(activeItem);
+        if (oldKey) dismissedPairKeys = uniquePairKeys([...dismissedPairKeys, oldKey], 80);
+        activeItem = null;
+      }
+      excluded = new Set(dismissedPairKeys);
+      pendingPairs = normalizePendingPairs(pendingPairs, validIds, excluded, BETWEEN_V2_MAX_PENDING_PAIRS);
       noPairReason = "";
-      await persistQueue(queueRef, state());
-      return responseFromState(state(), { cached: true });
-    }
-    // First-ever V2 use intentionally falls through to one new-batch generation.
-  }
 
-  if (action === "next") {
-    if (activeItem) {
-      const oldKey = pairKey(activeItem);
-      if (oldKey) dismissedPairKeys = uniquePairKeys([...dismissedPairKeys, oldKey], 80);
-      activeItem = null;
+      if (!pendingPairs.length) {
+        stageQueue(state());
+        return responseFromState(state(), { cached: true });
+      }
+
+      const candidate = pendingPairs.shift();
+      try {
+        await reserveQuestionQuota(uid);
+      } catch (error) {
+        pendingPairs.unshift(candidate);
+        stageQueue(state());
+        return responseFromState(state(), { cached: true, errorMessage: error?.message || "다음 질문은 나중에 이어볼 수 있어요." });
+      }
+
+      let preview;
+      try {
+        preview = await generateQuestion(request, candidate);
+      } catch (error) {
+        pendingPairs.unshift(candidate);
+        stageQueue(state());
+        throw error;
+      }
+
+      const questionUsage = trackedQuestionUsage(preview);
+      const item = itemFromPreview(preview, candidate);
+      const weakPairSkipped = !item;
+      if (item) {
+        activeItem = item;
+        noPairReason = "";
+      } else {
+        const key = pairKey(candidate);
+        if (key) dismissedPairKeys = uniquePairKeys([...dismissedPairKeys, key], 80);
+        noPairReason = pendingPairs.length ? "" : String(preview?.reason || "원문 질문 단계에서 말할 가치가 충분하지 않았습니다.");
+      }
+
+      stageQueue({ ...state(), lastUsage: questionUsage });
+      await recordV2Usage(userRef, questionUsage, { questionCompleted: Boolean(item) });
+      return responseFromState(state(), { cached: false, weakPairSkipped });
     }
-    excluded = new Set(dismissedPairKeys);
-    pendingPairs = normalizePendingPairs(pendingPairs, validIds, excluded, BETWEEN_V2_MAX_PENDING_PAIRS);
+
+    // A pre-upgrade timeout can leave a paid attempt but no queue document.
+    // Do not automatically spend again when the user opens the updated app.
+    if (action === "load") {
+      const usage = await userRef.collection("aiUsage").doc(koreaDateKey()).get();
+      if (usage.data()?.betweenThoughtsV2CurationAttempts > 0) {
+        return responseFromState(state(), {cached:true, extra:{previousFailed:true}});
+      }
+    }
+    // Preserve the current queue if a new discovery fails or hits its limit.
+    const previous = state();
+    try {
+      await reserveCurationQuota(uid);
+    } catch (error) {
+      return responseFromState(previous, {cached:true,errorMessage:error?.message || "오늘 후보 찾기 한도를 확인해 주세요."});
+    }
+
+    const oldKeys = [activeItem, ...pendingPairs].map((pair) => pairKey(pair)).filter(Boolean);
+    dismissedPairKeys = uniquePairKeys([...dismissedPairKeys, ...oldKeys, ...clientExcluded], 80);
+    activeItem = null;
+    pendingPairs = [];
     noPairReason = "";
 
-    if (!pendingPairs.length) {
-      await persistQueue(queueRef, state());
-      return responseFromState(state(), { cached: true });
+    const scout = await runScoutPipeline(userRef, candidateIds);
+    let accumulatedUsage = trackedScoutUsage(scout);
+    await recordV2Usage(userRef, accumulatedUsage);
+    if (!scout.ok) {
+      return responseFromState(previous, { cached: false, errorMessage: "후보를 찾는 중 잠시 멈췄어요." });
     }
 
-    const candidate = pendingPairs.shift();
+    const dismissedSet = new Set(dismissedPairKeys);
+    const scoutAccepted = (Array.isArray(scout.acceptedPairs) ? scout.acceptedPairs : [])
+      .filter((pair) => {
+        const key = pairKey(pair);
+        return key && !dismissedSet.has(key);
+      });
+
+    const original = await verifyOriginalPairs(userRef, scoutAccepted);
+    const originalUsage = trackedOriginalUsage(original);
+    await recordV2Usage(userRef, originalUsage);
+    accumulatedUsage = mergeTrackedUsage(accumulatedUsage, originalUsage);
+    if (!original.ok) {
+      return responseFromState(previous, { cached: false, errorMessage: "원문 연결을 확인하는 중 잠시 멈췄어요." });
+    }
+
+    const verifiedPairs = (Array.isArray(original.acceptedPairs) ? original.acceptedPairs : [])
+      .filter((pair) => {
+        const key = pairKey(pair);
+        return key && !dismissedSet.has(key);
+      })
+      .slice(0, BETWEEN_V2_MAX_PENDING_PAIRS);
+
+    generatedAtMs = Date.now();
+    curationId = curationIdFor(uid, generatedAtMs, verifiedPairs);
+
+    await recordV2Usage(userRef, emptyUsage(), {curationCompleted:true});
+    if (!verifiedPairs.length) {
+      noPairReason = "지금은 두 기록을 함께 봐야만 생기는 질문 후보를 찾지 못했습니다.";
+      stageQueue({ ...state(), lastUsage: accumulatedUsage });
+      return responseFromState(state(), { cached: false });
+    }
+
+    // Recover verified pairs even if generation times out before the first question.
+    pendingPairs = verifiedPairs;
+    const checkpoint = queuePatch({...state(),lastUsage:accumulatedUsage});
+    if (!await saveWork(db,queueRef,work,checkpoint,"running")) {
+      throw new HttpsError("aborted","후보 상태를 다시 확인해 주세요.");
+    }
+    const firstCandidate = verifiedPairs[0];
+    pendingPairs = verifiedPairs.slice(1);
+
     try {
       await reserveQuestionQuota(uid);
     } catch (error) {
-      pendingPairs.unshift(candidate);
-      await persistQueue(queueRef, state());
-      return responseFromState(state(), { cached: true, errorMessage: error?.message || "다음 질문은 나중에 이어볼 수 있어요." });
+      pendingPairs = verifiedPairs;
+      stageQueue({ ...state(), lastUsage: accumulatedUsage });
+      return responseFromState(state(), { cached: false, errorMessage: error?.message || "첫 질문은 다음에 만들 수 있어요." });
     }
 
     let preview;
     try {
-      preview = await generateQuestion(request, candidate);
+      preview = await generateQuestion(request, firstCandidate);
     } catch (error) {
-      pendingPairs.unshift(candidate);
-      await persistQueue(queueRef, state());
+      pendingPairs = verifiedPairs;
+      stageQueue({ ...state(), lastUsage: accumulatedUsage });
       throw error;
     }
 
     const questionUsage = trackedQuestionUsage(preview);
-    const item = itemFromPreview(preview, candidate);
+    accumulatedUsage = mergeTrackedUsage(accumulatedUsage, questionUsage);
+    const item = itemFromPreview(preview, firstCandidate);
     const weakPairSkipped = !item;
+
     if (item) {
       activeItem = item;
       noPairReason = "";
     } else {
-      const key = pairKey(candidate);
+      const key = pairKey(firstCandidate);
       if (key) dismissedPairKeys = uniquePairKeys([...dismissedPairKeys, key], 80);
       noPairReason = pendingPairs.length ? "" : String(preview?.reason || "원문 질문 단계에서 말할 가치가 충분하지 않았습니다.");
     }
 
-    await persistQueue(queueRef, { ...state(), lastUsage: questionUsage });
+    stageQueue({ ...state(), lastUsage: accumulatedUsage });
     await recordV2Usage(userRef, questionUsage, { questionCompleted: Boolean(item) });
+
+    logger.info("Between v2 lifecycle batch completed", {
+      uid,
+      curationId,
+      candidateCount: candidateIds.length,
+      scoutAcceptedCount: scoutAccepted.length,
+      originalAcceptedCount: verifiedPairs.length,
+      active: Boolean(activeItem),
+      pendingCount: pendingPairs.length,
+      totalTokens: accumulatedUsage.totalTokens
+    });
+
     return responseFromState(state(), { cached: false, weakPairSkipped });
   }
 
-  // new-batch, or first-ever load.
-  const oldKeys = [activeItem, ...pendingPairs].map((pair) => pairKey(pair)).filter(Boolean);
-  dismissedPairKeys = uniquePairKeys([...dismissedPairKeys, ...oldKeys, ...clientExcluded], 80);
-  activeItem = null;
-  pendingPairs = [];
-  noPairReason = "";
-
   try {
-    await reserveCurationQuota(uid);
+    const result = await run();
+    if (work && !await saveWork(db,queueRef,work,patch,result.errorMessage?"failed":"done")) {
+      throw new HttpsError("aborted","후보 상태를 다시 확인해 주세요.");
+    }
+    return {...result,queueVersion:version};
   } catch (error) {
-    await persistQueue(queueRef, state());
-    return responseFromState(state(), { cached: true, errorMessage: error?.message || "새 후보 묶음은 나중에 다시 찾아볼 수 있어요." });
-  }
-
-  const scout = await runScoutPipeline(userRef, candidateIds);
-  let accumulatedUsage = trackedScoutUsage(scout);
-  if (!scout.ok) {
-    await recordV2Usage(userRef, accumulatedUsage);
-    await persistQueue(queueRef, { ...state(), lastUsage: accumulatedUsage });
-    return responseFromState(state(), { cached: false, errorMessage: "후보를 찾는 중 잠시 멈췄어요." });
-  }
-
-  const dismissedSet = new Set(dismissedPairKeys);
-  const scoutAccepted = (Array.isArray(scout.acceptedPairs) ? scout.acceptedPairs : [])
-    .filter((pair) => {
-      const key = pairKey(pair);
-      return key && !dismissedSet.has(key);
-    });
-
-  const original = await verifyOriginalPairs(userRef, scoutAccepted);
-  accumulatedUsage = mergeTrackedUsage(accumulatedUsage, trackedOriginalUsage(original));
-  if (!original.ok) {
-    await recordV2Usage(userRef, accumulatedUsage);
-    await persistQueue(queueRef, { ...state(), lastUsage: accumulatedUsage });
-    return responseFromState(state(), { cached: false, errorMessage: "원문 연결을 확인하는 중 잠시 멈췄어요." });
-  }
-
-  const verifiedPairs = (Array.isArray(original.acceptedPairs) ? original.acceptedPairs : [])
-    .filter((pair) => {
-      const key = pairKey(pair);
-      return key && !dismissedSet.has(key);
-    })
-    .slice(0, BETWEEN_V2_MAX_PENDING_PAIRS);
-
-  generatedAtMs = Date.now();
-  curationId = curationIdFor(uid, generatedAtMs, verifiedPairs);
-
-  if (!verifiedPairs.length) {
-    noPairReason = "지금은 두 기록을 함께 봐야만 생기는 질문 후보를 찾지 못했습니다.";
-    await persistQueue(queueRef, { ...state(), lastUsage: accumulatedUsage });
-    await recordV2Usage(userRef, accumulatedUsage, { curationCompleted: true });
-    return responseFromState(state(), { cached: false });
-  }
-
-  const firstCandidate = verifiedPairs[0];
-  pendingPairs = verifiedPairs.slice(1);
-
-  try {
-    await reserveQuestionQuota(uid);
-  } catch (error) {
-    pendingPairs = verifiedPairs;
-    await persistQueue(queueRef, { ...state(), lastUsage: accumulatedUsage });
-    await recordV2Usage(userRef, accumulatedUsage, { curationCompleted: true });
-    return responseFromState(state(), { cached: false, errorMessage: error?.message || "첫 질문은 다음에 만들 수 있어요." });
-  }
-
-  let preview;
-  try {
-    preview = await generateQuestion(request, firstCandidate);
-  } catch (error) {
-    pendingPairs = verifiedPairs;
-    await persistQueue(queueRef, { ...state(), lastUsage: accumulatedUsage });
-    await recordV2Usage(userRef, accumulatedUsage, { curationCompleted: true });
+    if (work) await saveWork(db,queueRef,work,patch,"failed");
     throw error;
   }
-
-  const questionUsage = trackedQuestionUsage(preview);
-  accumulatedUsage = mergeTrackedUsage(accumulatedUsage, questionUsage);
-  const item = itemFromPreview(preview, firstCandidate);
-  const weakPairSkipped = !item;
-
-  if (item) {
-    activeItem = item;
-    noPairReason = "";
-  } else {
-    const key = pairKey(firstCandidate);
-    if (key) dismissedPairKeys = uniquePairKeys([...dismissedPairKeys, key], 80);
-    noPairReason = pendingPairs.length ? "" : String(preview?.reason || "원문 질문 단계에서 말할 가치가 충분하지 않았습니다.");
-  }
-
-  await persistQueue(queueRef, { ...state(), lastUsage: accumulatedUsage });
-  await recordV2Usage(userRef, accumulatedUsage, { curationCompleted: true, questionCompleted: Boolean(item) });
-
-  logger.info("Between v2 lifecycle batch completed", {
-    uid,
-    curationId,
-    candidateCount: candidateIds.length,
-    scoutAcceptedCount: scoutAccepted.length,
-    originalAcceptedCount: verifiedPairs.length,
-    active: Boolean(activeItem),
-    pendingCount: pendingPairs.length,
-    totalTokens: accumulatedUsage.totalTokens
-  });
-
-  return responseFromState(state(), { cached: false, weakPairSkipped });
 });
 
 module.exports = {
