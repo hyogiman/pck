@@ -1,0 +1,88 @@
+name: Thought Garden Firebase
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'functions/**'
+      - 'deploy/**'
+      - '.github/workflows/firebase-functions.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    if: github.repository_id == '1310441528' && github.ref == 'refs/heads/main'
+    outputs:
+      requested: ${{ steps.plan.outputs.requested }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Check release request
+        id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          python3 -I deploy/test_firebase.py
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo 'requested=true' >> "$GITHUB_OUTPUT"
+          elif git cat-file -e "$BEFORE^{commit}" && ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- deploy/firebase-release.json; then
+            python3 -I deploy/firebase.py validate
+            echo 'requested=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Tests only. No release requested.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Verify application
+        working-directory: functions
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run verify:ai-v2
+          node --test firebase-cost.test.js
+
+  release:
+    needs: tests
+    if: needs.tests.outputs.requested == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    concurrency:
+      group: pck-production-functions
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Reject a superseded backend
+        run: |
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          git diff --quiet HEAD FETCH_HEAD -- functions/ deploy/ .github/workflows/firebase-functions.yml
+      - id: identity
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: idea-pocket-56063
+          workload_identity_provider: projects/894399979515/locations/global/workloadIdentityPools/pck-github-main/providers/pck-actions
+          service_account: pck-functions-ci@idea-pocket-56063.iam.gserviceaccount.com
+          token_format: access_token
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Check access or update selected functions
+        env:
+          CLOUD_ACCESS: ${{ steps.identity.outputs.access_token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            python3 -I deploy/firebase.py check
+          else
+            python3 -I deploy/firebase.py release
+          fi
