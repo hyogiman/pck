@@ -2382,6 +2382,7 @@ ${data?.linking ? '<span class="ai-usage-section-title">🌱 줄기와 관련 �
 }
 function formatOfficialUsd(n){
   const v=Number(n||0);
+  if(v<0)return "−"+formatOfficialUsd(-v);
   if(v===0)return "$0.0000";
   if(v<0.0001)return "< $0.0001";
   if(v<0.01)return `$${v.toFixed(4)}`;
@@ -2401,6 +2402,7 @@ function formatOfficialMoney(value,currency="USD"){
 function officialCostSourceLine(label,data,period){
   if(!data)return `<span>${esc(label)}</span><b>불러오지 못함</b>`;
   const item=data?.[period]||{},currency=String(data.currency||"USD").toUpperCase();
+  if(item.rowCount===0)return "<span>"+esc(label)+"</span><b>집계 자료 없음</b>";
   const value=label==="OpenAI"?Number(item.costUsd||0):Number(item.netCost||0);
   return `<span>${esc(label)}</span><b>${formatOfficialMoney(value,currency)} ${esc(currency)}</b>`;
 }
@@ -2409,11 +2411,11 @@ function renderOfficialCostOverview(){
   const stateCost=state.officialCost||{},openai=stateCost.openai,firebase=stateCost.firebase;
   const openaiLoading=stateCost.openaiStatus==="loading",firebaseLoading=stateCost.firebaseStatus==="loading";
   if(openaiLoading||firebaseLoading){box.innerHTML=`<div class="official-usage-empty">OpenAI와 Firebase 공식 비용을 모으고 있어요…</div>`;return}
-  if(!openai&&!firebase){box.innerHTML=`<div class="official-usage-empty">전체 새로고침을 누르면 공식 비용을 불러옵니다.</div>`;return}
+  if(!openai&&!firebase&&stateCost.openaiStatus!=="error"&&stateCost.firebaseStatus!=="error"){box.innerHTML=`<div class="official-usage-empty">전체 새로고침을 누르면 공식 비용을 불러옵니다.</div>`;return}
   const sameCurrency=openai&&firebase&&String(openai.currency||"USD").toUpperCase()===String(firebase.currency||"USD").toUpperCase();
   const currency=sameCurrency?String(openai.currency||"USD").toUpperCase():"";
   const total=(period)=>Number(openai?.[period]?.costUsd||0)+Number(firebase?.[period]?.netCost||0);
-  const totalLine=(period)=>openai&&firebase?(sameCurrency?`<div class="cost-overview-line cost-overview-total"><span>합계</span><b>${formatOfficialMoney(total(period),currency)} ${esc(currency)}</b></div>`:`<div class="cost-overview-line cost-overview-total"><span>합계</span><b>통화가 달라 각각 표시</b></div>`):`<div class="cost-overview-line cost-overview-total"><span>합계</span><b>공식 데이터 일부 미확인</b></div>`;
+  const totalLine=(period)=>openai&&firebase&&firebase[period]?.rowCount!==0?(sameCurrency?`<div class="cost-overview-line cost-overview-total"><span>합계</span><b>${formatOfficialMoney(total(period),currency)} ${esc(currency)}</b></div>`:`<div class="cost-overview-line cost-overview-total"><span>합계</span><b>통화가 달라 각각 표시</b></div>`):`<div class="cost-overview-line cost-overview-total"><span>합계</span><b>공식 데이터 일부 미확인</b></div>`;
   box.innerHTML=`<div class="cost-overview">
     <div class="cost-overview-period"><strong>오늘</strong><div class="cost-overview-line">${officialCostSourceLine("OpenAI",openai,"today")}</div><div class="cost-overview-line">${officialCostSourceLine("Firebase",firebase,"today")}</div>${totalLine("today")}</div>
     <div class="cost-overview-period"><strong>이번 달 누적</strong><div class="cost-overview-line">${officialCostSourceLine("OpenAI",openai,"month")}</div><div class="cost-overview-line">${officialCostSourceLine("Firebase",firebase,"month")}</div>${totalLine("month")}</div>
@@ -2427,42 +2429,36 @@ function renderFirebaseOfficialCost(data){
   const latest=data.latestExportTime?new Date(data.latestExportTime).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"아직 확인되지 않음";
   box.innerHTML=`<div class="official-usage-grid">
     <span class="official-usage-title">오늘 · KST</span>
+    ${t.rowCount===0?'<span class="official-cost-highlight">아직 집계된 자료가 없습니다.</span>':`
     <span>사용 전 비용</span><span class="value">${formatOfficialMoney(t.grossCost||0,currency)}</span>
     <span>무료 한도·크레딧</span><span class="value">${formatOfficialMoney(t.credits||0,currency)}</span>
-    <span class="official-cost-highlight"><span>오늘 Firebase 공식 비용</span><strong>${formatOfficialMoney(t.netCost||0,currency)} ${esc(currency)}</strong></span>
+    <span class="official-cost-highlight"><span>오늘 Firebase 공식 비용</span><strong>${formatOfficialMoney(t.netCost||0,currency)} ${esc(currency)}</strong></span>`}
     <span class="official-usage-title">이번 달 누적 · KST</span>
+    ${m.rowCount===0?'<span class="official-cost-highlight">아직 집계된 자료가 없습니다.</span>':`
     <span>사용 전 비용</span><span class="value">${formatOfficialMoney(m.grossCost||0,currency)}</span>
     <span>무료 한도·크레딧</span><span class="value">${formatOfficialMoney(m.credits||0,currency)}</span>
-    <span class="official-cost-highlight"><span>이번 달 Firebase 공식 비용</span><strong>${formatOfficialMoney(m.netCost||0,currency)} ${esc(currency)}</strong></span>
+    <span class="official-cost-highlight"><span>이번 달 Firebase 공식 비용</span><strong>${formatOfficialMoney(m.netCost||0,currency)} ${esc(currency)}</strong></span>`}
   </div><div class="official-usage-title" style="margin-top:12px">이번 달 서비스별</div><div class="cost-service-list">${serviceRows}</div>
   <div class="ai-usage-note" style="margin-top:9px">Cloud Billing 표준 내보내기의 프로젝트 비용에서 크레딧을 반영한 값입니다. 마지막 결제 자료: ${esc(latest)} · 조회량 ${humanSize(Number(data.queryBytesProcessed||0))}${data.cached?" · 15분 캐시":""}</div>`;
-}
-function sanitizeFirebaseCostClientMessage(value){
-  return String(value||"")
-    .replace(/^Firebase:\s*/i,"")
-    .replace(/\s*\(functions\/[a-z-]+\)\.?$/i,"")
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[이메일]")
-    .replace(/[A-Za-z0-9_-]+(?:\.|:)[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,"[Billing 표]")
-    .replace(/Bearer\s+\S+/gi,"Bearer [숨김]")
-    .trim()
-    .slice(0,260);
 }
 function firebaseCostErrorPresentation(error){
   const fullCode=String(error?.code||"functions/unknown");
   const code=fullCode.replace(/^functions\//,"");
-  const details=error?.details&&typeof error.details==="object"?error.details:{};
-  const diagnosticCode=String(details.diagnosticCode||"COST_UNKNOWN").replace(/[^A-Za-z0-9_-]/g,"").slice(0,80)||"COST_UNKNOWN";
-  const stage=String(details.stage||"unknown").replace(/[^A-Za-z0-9_-]/g,"").slice(0,80)||"unknown";
-  const runId=String(details.runId||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,80);
-  const operation=String(details.operation||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,80);
+  const details=error?.details||{};
+  const field=value=>/^[a-zA-Z0-9_-]{1,80}$/.test(String(value||""))?String(value):"";
+  const diagnosticCode=field(details.diagnosticCode)||({
+    "unauthenticated":"AUTH_REQUIRED","permission-denied":"CALLABLE_DENIED",
+    "unavailable":"CALLABLE_UNAVAILABLE","deadline-exceeded":"CALLABLE_TIMEOUT",
+    "not-found":"CALLABLE_NOT_FOUND","resource-exhausted":"CALLABLE_LIMIT"
+  })[code]||"CALLABLE_NO_DETAILS";
+  const stage=field(details.stage),runId=field(details.runId),operation=field(details.operation);
   const httpStatus=Number(details.httpStatus);
-  const serverMessage=sanitizeFirebaseCostClientMessage(error?.message)||"서버가 정제된 오류 메시지를 보내지 않았습니다.";
   const guide={
     AUTH_REQUIRED:"Google 로그인 상태를 확인한 뒤 다시 불러와주세요.",
-    OWNER_CONFIG_MISSING:"비용 대시보드 관리자 Secret이 함수에 연결되지 않았습니다.",
+    OWNER_CONFIG_MISSING:"비용 대시보드 관리자 계정이 설정되지 않았습니다.",
     OWNER_NOT_ALLOWED:"현재 Google 계정은 비용 대시보드 허용 계정과 일치하지 않습니다.",
-    BILLING_TABLE_CONFIG_INVALID:"Billing 내보내기 표 Secret의 형식이 올바르지 않습니다.",
-    BILLING_LOCATION_CONFIG_INVALID:"Billing 내보내기 Location Secret의 형식이 올바르지 않습니다.",
+    BILLING_TABLE_CONFIG_INVALID:"Billing 내보내기 표 설정의 형식이 올바르지 않습니다.",
+    BILLING_LOCATION_CONFIG_INVALID:"Billing 내보내기 위치 설정의 형식이 올바르지 않습니다.",
     GCLOUD_TOKEN_ADMIN_CREDENTIAL_FAILED:"함수 런타임 자격 증명에서 토큰을 얻지 못했습니다.",
     GCLOUD_TOKEN_NETWORK_ERROR:"Google Cloud 인증 서버 연결 단계에서 실패했습니다.",
     GCLOUD_TOKEN_HTTP_ERROR:"Google Cloud 인증 토큰 요청이 거절됐습니다.",
@@ -2481,50 +2477,112 @@ function firebaseCostErrorPresentation(error){
     BQ_TIMEOUT:"BigQuery 작업이 제한 시간 안에 끝나지 않았습니다.",
     BQ_JOB_FAILED:"BigQuery 작업 내부에서 실패했습니다.",
     BQ_HTTP_ERROR:"BigQuery HTTP 요청이 실패했습니다.",
-    COST_UNKNOWN:"Firebase 공식 비용 조회 중 분류되지 않은 오류가 발생했습니다."
+    BQ_API_DISABLED:"프로젝트의 BigQuery API 사용 설정을 확인해 주세요.",
+    BQ_INVALID_RESPONSE:"BigQuery에서 유효한 비용 자료를 받지 못했습니다.",
+    BQ_RESULTS_INCOMPLETE:"비용 자료의 일부가 누락되어 합계를 표시하지 않았습니다.",
+    COST_INVALID_RESPONSE:"비용 응답을 확인할 수 없어 합계에서 제외했습니다.",
+    CALLABLE_DENIED:"비용 조회 함수에 대한 접근이 거부되었습니다.",
+    CALLABLE_UNAVAILABLE:"비용 조회 서버에 연결할 수 없습니다.",
+    CALLABLE_TIMEOUT:"비용 조회 서버의 응답이 늦어지고 있습니다.",
+    CALLABLE_LIMIT:"비용 조회 요청 한도에 도달했습니다.",
+    CALLABLE_NOT_FOUND:"비용 조회 함수를 찾을 수 없습니다.",
+    CALLABLE_NO_DETAILS:"비용 조회 서버에서 상세 오류 정보를 받지 못했습니다.",
+    COST_UNKNOWN:"비용을 확인할 수 없습니다."
   };
-  return {fullCode,code,diagnosticCode,stage,runId,operation,httpStatus:Number.isFinite(httpStatus)?httpStatus:null,serverMessage,headline:guide[diagnosticCode]||guide.COST_UNKNOWN};
+  const hint=code==="unauthenticated"||diagnosticCode==="OWNER_NOT_ALLOWED"?"로그인한 Google 계정을 확인해 주세요.":
+    diagnosticCode==="CALLABLE_NO_DETAILS"?"잠시 후 새로고침해 주세요. 반복되면 진단 정보의 시각으로 서버 로그를 확인해 주세요.":
+    "이번 조회 결과는 합계에서 제외했습니다.";
+  return {fullCode,code,diagnosticCode,stage,runId,operation,httpStatus:httpStatus>=100&&httpStatus<=599?httpStatus:null,hint,headline:guide[diagnosticCode]||guide.COST_UNKNOWN};
 }
 function renderFirebaseCostError(error){
   const info=firebaseCostErrorPresentation(error);
   const rows=[
+    ["조회 시각",new Date().toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})+" KST"],
     ["오류 코드",info.fullCode],
-    ["서버 진단",info.diagnosticCode],
-    ["실패 단계",info.stage],
-    ...(info.operation?[["세부 작업",info.operation]]:[]),
-    ...(info.httpStatus!==null?[["HTTP 상태",String(info.httpStatus)]]:[]),
-    ...(info.runId?[["실행 ID",info.runId]]:[])
-  ].map(([label,value])=>`<span>${esc(label)}</span><code>${esc(value)}</code>`).join("");
-  return `<div class="official-usage-error"><strong>${esc(info.headline)}</strong><br>${esc(info.serverMessage)}<div class="official-cost-diagnostic">${rows}</div></div>`;
+    ["진단 코드",info.diagnosticCode==="CALLABLE_NO_DETAILS"?"":info.diagnosticCode],
+    ["실패 단계",info.stage],["세부 작업",info.operation],["HTTP 상태",info.httpStatus],["실행 ID",info.runId]
+  ].filter(([,v])=>v&&v!=="unknown"&&v!=="COST_UNKNOWN")
+   .map(([label,v])=>'<span>'+esc(label)+'</span><code>'+esc(String(v))+'</code>').join("");
+  return '<div role="status" class="official-usage-error"><strong>'+esc(info.headline)+'</strong><br>'+esc(info.hint)+
+    '<details><summary>진단 정보</summary><div class="official-cost-diagnostic">'+rows+'</div></details></div>';
 }
-async function refreshFirebaseOfficialCost({force=true}={}){
-  const body=$("firebaseOfficialCostBody"),btn=$("firebaseOfficialRefresh");if(!body||!btn)return;
-  if(!state.firebase.connected||!state.firebase.user||state.firebase.user.isAnonymous){body.innerHTML=`<div class="official-usage-error">Google 로그인 후 공식 비용을 확인할 수 있습니다.</div>`;return}
-  const old=btn.textContent;btn.disabled=true;btn.textContent="불러오는 중…";state.officialCost.firebaseStatus="loading";renderOfficialCostOverview();
-  body.innerHTML=`<div class="official-usage-empty">Cloud Billing 비용을 조회하고 있어요…</div>`;
-  try{
-    const data=await callFn("firebaseOfficialCost",{force});
-    state.officialCost.firebase=data;state.officialCost.firebaseStatus="ready";renderFirebaseOfficialCost(data);
-  }catch(e){
-    const info=firebaseCostErrorPresentation(e);
-    console.warn("Firebase official cost failed",{
-      code:info.fullCode,
-      diagnosticCode:info.diagnosticCode,
-      stage:info.stage,
-      operation:info.operation||null,
-      httpStatus:info.httpStatus,
-      runId:info.runId||null,
-      message:info.serverMessage,
-      error:e
-    });
-    state.officialCost.firebase=null;state.officialCost.firebaseStatus="error";
-    body.innerHTML=renderFirebaseCostError(e);
-  }finally{btn.disabled=false;btn.textContent=old;renderOfficialCostOverview()}
+function resetOfficialCosts(){
+  state.officialCost={openai:null,firebase:null,openaiStatus:"idle",firebaseStatus:"idle"};
+  for(const name of ["firebaseOfficial","openAiOfficial","officialCost"]){
+    const button=$(name+"Refresh");
+    if(button){button.disabled=false;button.textContent=name==="officialCost"?"전체 새로고침":"새로고침"}
+  }
+  for(const name of ["firebaseOfficialCostBody","openAiOfficialUsageBody","officialCostOverviewBody","studioUsageGrid"]){
+    const el=$(name);if(el)el.textContent="";
+  }
+}
+function costDay(time){
+  const ms=Date.parse(time);
+  return Number.isFinite(ms)?new Date(ms+32400000).toISOString().slice(0,10):"";
+}
+function validFirebaseCost(data){
+  return data?.ok===true && /^[A-Z]{3}$/.test(data.currency||"") && !!costDay(data.fetchedAt)
+    && ["month","today"].every(key=>["netCost","grossCost","credits"].every(k=>Number.isFinite(data[key]?.[k])));
+}
+function showLastCost(body,previous,error){
+  const info=firebaseCostErrorPresentation(error);
+  const allowed=previous && costDay(previous.fetchedAt)===costDay(new Date().toISOString())
+    && !["permission-denied","unauthenticated","failed-precondition"].includes(info.code);
+  const diagnostic=renderFirebaseCostError(error);
+  if(!allowed){body.innerHTML=diagnostic;return}
+  renderFirebaseOfficialCost(previous);
+  const last=new Date(previous.fetchedAt).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul"});
+  body.innerHTML=diagnostic+'<div class="ai-usage-note">마지막 조회 결과 · '+esc(last)+' KST · 현재 합계에서 제외</div>'+body.innerHTML;
+}
+function refreshFirebaseOfficialCost({force=true}={}){
+  const owner=state.officialCost;
+  if(owner.firebasePending)return owner.firebasePending;
+  const body=$("firebaseOfficialCostBody"),btn=$("firebaseOfficialRefresh");
+  if(!body||!btn)return;
+  const user=state.firebase.user;
+  if(!state.firebase.connected||!user||user.isAnonymous){
+    body.innerHTML='<div class="official-usage-error">Google 로그인 후 공식 비용을 확인할 수 있습니다.</div>';return;
+  }
+  const current=()=>state.officialCost===owner&&state.firebase.user?.uid===user.uid;
+  const previous=owner.firebase || owner.lastFirebase;
+  btn.disabled=true;btn.textContent="불러오는 중…";owner.firebaseStatus="loading";renderOfficialCostOverview();
+  body.innerHTML='<div class="official-usage-empty">Cloud Billing 비용을 조회하고 있어요…</div>';
+  owner.firebasePending=Promise.resolve().then(async()=>{
+    for(let attempt=0;attempt<2 && current();attempt++){
+      try{
+        const data=await callFn("firebaseOfficialCost",{force:attempt===0 && force});
+        if(!current())return;
+        if(!validFirebaseCost(data))throw {code:"functions/data-loss",details:{diagnosticCode:"COST_INVALID_RESPONSE",stage:"response"}};
+        renderFirebaseOfficialCost(data);
+        owner.firebase=owner.lastFirebase=data;owner.firebaseStatus="ready";
+        return;
+      }catch(e){
+        if(!current())return;
+        const info=firebaseCostErrorPresentation(e);
+        const transient=["CALLABLE_UNAVAILABLE","BQ_NETWORK_ERROR","BQ_SERVICE_UNAVAILABLE","GCLOUD_TOKEN_NETWORK_ERROR"].includes(info.diagnosticCode);
+        if(!attempt && transient && navigator.onLine!==false){
+          body.innerHTML='<div class="official-usage-empty">비용 조회에 실패해 한 번 더 확인하고 있습니다.</div>';
+          await new Promise(resolve=>setTimeout(resolve,1200));
+          continue;
+        }
+        if(!transient)owner.lastFirebase=null;
+        owner.firebase=null;owner.firebaseStatus="error";
+        showLastCost(body,transient?previous:null,e);
+        console.warn("Firebase cost",info.diagnosticCode,info.runId||"-");
+        return;
+      }
+    }
+  }).finally(()=>{
+    owner.firebasePending=null;
+    if(current()){btn.disabled=false;btn.textContent="새로고침";renderOfficialCostOverview()}
+  });
+  return owner.firebasePending;
 }
 async function refreshAllOfficialCosts({force=true}={}){
-  const btn=$("officialCostRefresh");if(!btn)return;
-  const old=btn.textContent;btn.disabled=true;btn.textContent="불러오는 중…";
-  try{await Promise.allSettled([refreshOpenAiOfficialUsage(),refreshFirebaseOfficialCost({force})])}finally{btn.disabled=false;btn.textContent=old;renderOfficialCostOverview()}
+  const owner=state.officialCost,btn=$("officialCostRefresh");if(!btn||btn.disabled)return;
+  btn.disabled=true;btn.textContent="불러오는 중…";
+  try{await Promise.allSettled([refreshOpenAiOfficialUsage(),refreshFirebaseOfficialCost({force})])}
+  finally{if(owner===state.officialCost){btn.disabled=false;btn.textContent="전체 새로고침";renderOfficialCostOverview()}}
 }
 function renderOpenAiOfficialUsage(data){
   const box=$("openAiOfficialUsageBody");if(!box)return;
@@ -2555,7 +2613,12 @@ function renderOpenAiOfficialUsage(data){
   <div class="ai-usage-note" style="margin-top:9px">OpenAI 공식 Usage/Costs API에서 가져온 값입니다. 앱 자체 계기판은 KST, 이 공식 집계는 OpenAI 대시보드와 같은 UTC 기준입니다.</div>`;
   renderOfficialCostOverview();
 }
-async function refreshOpenAiOfficialUsage(){
+function refreshOpenAiOfficialUsage(){
+  const owner=state.officialCost;
+  if(!owner.openaiPending)owner.openaiPending=loadOpenAiOfficialUsage(owner).finally(()=>{owner.openaiPending=null});
+  return owner.openaiPending;
+}
+async function loadOpenAiOfficialUsage(owner){
   const body=$("openAiOfficialUsageBody"),btn=$("openAiOfficialRefresh");
   if(!body||!btn)return;
   if(!state.firebase.connected||!state.firebase.user||state.firebase.user.isAnonymous){
@@ -2563,13 +2626,14 @@ async function refreshOpenAiOfficialUsage(){
     return;
   }
 
-  const old=btn.textContent;btn.disabled=true;btn.textContent="불러오는 중…";state.officialCost.openaiStatus="loading";renderOfficialCostOverview();
+  btn.disabled=true;btn.textContent="불러오는 중…";state.officialCost.openaiStatus="loading";renderOfficialCostOverview();
   body.innerHTML=`<div class="official-usage-empty">OpenAI 공식 Usage / Costs를 조회하고 있어요…</div>`;
   try{
     const data=await callFn("openAiOfficialUsage",{});
-    renderOpenAiOfficialUsage(data);
+    if(owner===state.officialCost)renderOpenAiOfficialUsage(data);
   }catch(e){
-    console.warn("OpenAI official usage failed",e);state.officialCost.openai=null;state.officialCost.openaiStatus="error";
+    if(owner!==state.officialCost)return;
+    console.warn("OpenAI official usage failed",e.code);state.officialCost.openai=null;state.officialCost.openaiStatus="error";
     const msg=String(e?.message||"");
     const code=String(e?.code||"").replace(/^functions\//,"");
     const setup=msg.includes("OPENAI_ADMIN_KEY")||msg.includes("OPENAI_PROJECT_ID")||msg.includes("설정");
@@ -2581,16 +2645,18 @@ async function refreshOpenAiOfficialUsage(){
         :"OpenAI 공식 사용량을 불러오지 못했습니다. 함수 로그를 확인해주세요.";
     body.innerHTML=`<div class="official-usage-error">${text}${code?`<br><small>오류 코드: ${esc(code)}</small>`:""}</div>`;
   }finally{
-    btn.disabled=false;btn.textContent=old;renderOfficialCostOverview();
+    if(owner===state.officialCost){btn.disabled=false;btn.textContent="새로고침";renderOfficialCostOverview()}
   }
 }
 async function refreshStudioUsage(){
+  const owner=state.officialCost;
   const grid=$("studioUsageGrid");
   if(grid)grid.innerHTML='<span>사용량</span><span class="value">불러오는 중…</span>';
   try{
     const data=await callFn("studioGardenerUsage",{});
-    renderStudioUsage(data);
+    if(owner===state.officialCost)renderStudioUsage(data);
   }catch(e){
+    if(owner!==state.officialCost)return;
     console.warn("Studio usage load failed",e);
     if(grid)grid.innerHTML='<span>사용량</span><span class="value">불러오지 못함</span>';
   }
@@ -2748,6 +2814,7 @@ function showAccountDialog(mode){
   $("accountDialog").showModal();
 }
 async function activateFirebaseUser(user,{pushLocalKeys=false}={}){
+  if(state.firebase.uid!==user.uid)resetOfficialCosts();
   state.firebase.user=user;state.firebase.uid=user.uid;state.firebase.connected=true;
   setFirebaseStatus(true);
   attachRealtime();
@@ -2864,6 +2931,7 @@ async function startAccountMerge(){
     detachRealtime();
     const result=await api.signInWithCredential(auth,cred);
     state.pendingGoogleCred=null;
+    if(state.firebase.uid!==result.user.uid)resetOfficialCosts();
     state.firebase.user=result.user;state.firebase.uid=result.user.uid;
 
     await runMigrationLoop(job);
@@ -2940,7 +3008,7 @@ async function signOutGarden(){
   localStorage.removeItem("tg_spark");
   state.bloomingCloudDay=null;state.bloomingCloudSyncPromise=null;
   state.sources=[];state.fragments=[];state.trash=[];state.threads=[];state.projects=[];
-  state.firebase.user=null;state.firebase.uid=null;state.firebase.connected=false;
+  resetOfficialCosts();state.firebase.user=null;state.firebase.uid=null;state.firebase.connected=false;
   setFirebaseStatus(false);renderAll();renderAccountStatus();$("settingsDialog").close();showAccountDialog("signin");
 }
 async function connectFirebase(){
@@ -2972,7 +3040,7 @@ async function connectFirebase(){
       else if(redirectResult)toast("Google 계정 동기화가 연결되었습니다. ☁️");
       setTimeout(resumeMigrationIfAny,600);   // 옮기다 만 텃밭이 있으면 이어받는다
     }else{
-      state.firebase.user=null;state.firebase.connected=false;setFirebaseStatus(false);
+      resetOfficialCosts();state.firebase.user=null;state.firebase.connected=false;setFirebaseStatus(false);
       localLoad();renderAccountStatus();showAccountDialog("signin");
     }
   }catch(e){
@@ -6214,9 +6282,9 @@ $("sheetSettings").addEventListener("click",()=>{
   closeMenu();renderApiSettings();renderAccountStatus();renderSparkSettings();renderAiSettings();renderBetweenThoughtsSettings();renderBloomingInterviewSettings();renderBetweenThoughtContextBackfillTool();
   if($("studioUsageGrid"))$("studioUsageGrid").innerHTML='<span>사용량</span><span class="value">메뉴를 열면 불러옵니다.</span>';
   if(state.officialCost.openai)renderOpenAiOfficialUsage(state.officialCost.openai);
-  else if($("openAiOfficialUsageBody"))$("openAiOfficialUsageBody").innerHTML=`<div class="official-usage-empty">새로고침을 누르면 OpenAI 공식 집계를 불러옵니다.</div>`;
+  else if(!state.officialCost.openaiPending&&$("openAiOfficialUsageBody"))$("openAiOfficialUsageBody").innerHTML=`<div class="official-usage-empty">새로고침을 누르면 OpenAI 공식 집계를 불러옵니다.</div>`;
   if(state.officialCost.firebase)renderFirebaseOfficialCost(state.officialCost.firebase);
-  else if($("firebaseOfficialCostBody"))$("firebaseOfficialCostBody").innerHTML=`<div class="official-usage-empty">새로고침을 누르면 Firebase 공식 비용을 불러옵니다.</div>`;
+  else if(!state.officialCost.firebasePending&&$("firebaseOfficialCostBody"))$("firebaseOfficialCostBody").innerHTML=`<div class="official-usage-empty">새로고침을 누르면 Firebase 공식 비용을 불러옵니다.</div>`;
   renderOfficialCostOverview();
   $("settingsDialog")?.querySelectorAll("details.setting-section").forEach(d=>d.removeAttribute("open"));
   $("settingsDialog").showModal();
@@ -6338,10 +6406,9 @@ $("aiUsageSection").addEventListener("toggle",async()=>{
     const grid=$("studioUsageGrid");if(grid)grid.innerHTML='<span>오늘 사용량</span><span class="value">Google 로그인 필요</span>';
     return;
   }
-  await refreshStudioUsage();
-  const pending=[];
+  const pending=[refreshStudioUsage()];
   if(!state.officialCost.openai)pending.push(refreshOpenAiOfficialUsage());
-  if(!state.officialCost.firebase)pending.push(refreshFirebaseOfficialCost({force:false}));
+  if(!state.officialCost.firebase||Date.now()-Date.parse(state.officialCost.firebase.fetchedAt)>=900000||costDay(state.officialCost.firebase.fetchedAt)!==costDay(new Date().toISOString()))pending.push(refreshFirebaseOfficialCost({force:false}));
   if(pending.length)await Promise.allSettled(pending);
 });
 $("betweenThoughtsToggle").addEventListener("click",async()=>{

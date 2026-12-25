@@ -4651,7 +4651,7 @@ function summarizeCostBuckets(buckets, rangeStart, rangeEnd) {
 function firebaseCostLog(level, stage, fields = {}) {
   const payload = {
     event: "firebaseOfficialCost",
-    diagnosticVersion: 1,
+    diagnosticVersion: 2,
     stage,
     ...fields,
   };
@@ -4684,7 +4684,7 @@ function maskBillingTable(table) {
 
 function sanitizeCostLogText(value) {
   let text = String(value || "").slice(0, 1000);
-  const configuredTable = String(GCP_BILLING_EXPORT_TABLE.value() || "")
+  const configuredTable = String(process.env.GCP_BILLING_EXPORT_TABLE || "")
     .trim()
     .replace(/^`|`$/g, "");
   const tableParts = configuredTable.split(".");
@@ -4846,7 +4846,7 @@ async function googleCloudAccessToken(context = {}) {
   try {
     response = await fetch(
       "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
-      { headers: { "Metadata-Flavor": "Google" } }
+      { signal: context.signal, headers: { "Metadata-Flavor": "Google" } }
     );
   } catch (error) {
     throw new HttpsError(
@@ -4892,6 +4892,8 @@ async function googleCloudAccessToken(context = {}) {
 
 function classifyBigQueryFailure(status, reason, message) {
   const haystack = `${String(reason || "")} ${String(message || "")}`.toLowerCase();
+  if (/accessnotconfigured|service_disabled|api has not been used|api.*is disabled/.test(haystack)) return "BQ_API_DISABLED";
+  if (status === 429 || /ratelimit|rate limit|quota ?exceeded/.test(haystack)) return "BQ_RATE_LIMITED";
   if (/bigquery\.jobs\.create|job.*create.*permission/.test(haystack)) return "BQ_JOB_CREATE_DENIED";
   if (/bigquery\.tables\.getdata|read.*table|query.*table.*permission/.test(haystack)) return "BQ_TABLE_READ_DENIED";
   if (status === 403 || /accessdenied|permissiondenied|forbidden|permission denied/.test(haystack)) return "BQ_PERMISSION_DENIED";
@@ -4900,13 +4902,13 @@ function classifyBigQueryFailure(status, reason, message) {
   if (status === 404 || /notfound|not found/.test(haystack)) return "BQ_RESOURCE_NOT_FOUND";
   if (/maximum bytes billed|bytes billed limit/.test(haystack)) return "BQ_BYTES_LIMIT";
   if (status === 400 || /invalidquery|invalid query|syntax error|unrecognized name/.test(haystack)) return "BQ_SQL_INVALID";
-  if (status === 429 || /ratelimit|rate limit|quota exceeded/.test(haystack)) return "BQ_RATE_LIMITED";
   if (status >= 500) return "BQ_SERVICE_UNAVAILABLE";
   return "BQ_HTTP_ERROR";
 }
 
 function bigQueryPublicError(diagnosticCode) {
   const errors = {
+    BQ_API_DISABLED: ["failed-precondition", "BigQuery API 사용 설정을 확인해 주세요."],
     BQ_JOB_CREATE_DENIED: ["permission-denied", "BigQuery 조회 작업을 만들 권한이 없습니다."],
     BQ_TABLE_READ_DENIED: ["permission-denied", "Billing 내보내기 표 데이터를 읽을 권한이 없습니다."],
     BQ_PERMISSION_DENIED: ["permission-denied", "BigQuery 비용 조회 권한이 없습니다."],
@@ -4959,11 +4961,14 @@ function throwBigQueryJobError(body, context = {}) {
 }
 
 async function bigQueryJson(url, options = {}, context = {}) {
+  context.signal?.throwIfAborted();
   const token = await googleCloudAccessToken(context);
+  context.signal?.throwIfAborted();
   let response;
   try {
     response = await fetch(url, {
       ...options,
+      signal: context.signal,
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
@@ -4971,6 +4976,7 @@ async function bigQueryJson(url, options = {}, context = {}) {
       },
     });
   } catch (error) {
+    context.signal?.throwIfAborted();
     firebaseCostLog("error", context.stage || "query-start", {
       runId: context.runId || null,
       operation: context.operation || "bigquery-request",
@@ -5037,7 +5043,33 @@ function bigQueryRows(body) {
   });
 }
 
-async function runBigQuery({ projectId, configuredLocation, query, queryParameters, diagnostic = {} }) {
+async function runBigQuery(options, timeoutMs = 40000) {
+  const controller = new AbortController();
+  const diagnostic = { ...options.diagnostic, signal: controller.signal };
+  let timer;
+  try {
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const error = new HttpsError("deadline-exceeded", "비용 조회 시간이 초과되었습니다.", {
+          diagnosticCode: "BQ_TIMEOUT", operation: "query-deadline",
+        });
+        reject(error);
+        controller.abort(error);
+      }, timeoutMs);
+    });
+    return await Promise.race([readBillingQuery({ ...options, diagnostic }), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function billingResultError(code = "BQ_INVALID_RESPONSE") {
+  return new HttpsError("data-loss", "비용 조회 결과를 확인할 수 없습니다.", {
+    diagnosticCode: code, operation: "query-results",
+  });
+}
+
+async function readBillingQuery({ projectId, configuredLocation, query, queryParameters, diagnostic = {} }) {
   const base = `https://bigquery.googleapis.com/bigquery/v2/projects/${encodeURIComponent(projectId)}`;
 
   // v74: 첫 쿼리에는 Location을 강제로 넣지 않는다.
@@ -5083,7 +5115,7 @@ async function runBigQuery({ projectId, configuredLocation, query, queryParamete
     // 지역 단일 리전 작업은 polling 때 Location이 필요하므로,
     // 사용자가 입력한 Secret이 아니라 BigQuery가 돌려준 실제 작업 Location만 사용한다.
     if (resolvedLocation) url.searchParams.set("location", resolvedLocation);
-    url.searchParams.set("timeoutMs", "10000");
+    url.searchParams.set("timeoutMs", "5000");
     url.searchParams.set("maxResults", "1000");
     pollCount = attempt + 1;
     body = await bigQueryJson(url.toString(), {}, {
@@ -5099,7 +5131,8 @@ async function runBigQuery({ projectId, configuredLocation, query, queryParamete
     });
   }
 
-  if (!body?.jobComplete) {
+  if (typeof body?.jobComplete !== "boolean" || (!body.jobComplete && !jobId)) throw billingResultError();
+  if (!body.jobComplete) {
     throw new HttpsError(
       "deadline-exceeded",
       "Firebase 비용 집계가 제한 시간 안에 끝나지 않았습니다.",
@@ -5112,8 +5145,37 @@ async function runBigQuery({ projectId, configuredLocation, query, queryParamete
     );
   }
 
+  // Keep the first page's metadata. Never treat a partial result as a total.
+  const rows = [];
+  const expected = Number(body.totalRows);
+  if (body.totalRows == null || !Number.isSafeInteger(expected) || expected < 0) throw billingResultError();
+  const seen = new Set();
+  let page = body;
+  for (;;) {
+    if (!page?.jobComplete || (page.rows != null && !Array.isArray(page.rows))) throw billingResultError();
+    const batch = bigQueryRows({ ...page, schema: page.schema || body.schema });
+    for (const row of batch) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.usage_date) || !/^[A-Z]{3}$/.test(row.currency) ||
+          ["gross_cost", "credits", "net_cost"].some(key => row[key] == null || row[key] === "" || !Number.isFinite(Number(row[key])))) {
+        throw billingResultError();
+      }
+      rows.push(row);
+    }
+    if (!page.pageToken) break;
+    if (!jobId || seen.has(page.pageToken) || seen.size >= 100) throw billingResultError("BQ_RESULTS_INCOMPLETE");
+    seen.add(page.pageToken);
+    const url = new URL(base + "/queries/" + encodeURIComponent(jobId));
+    if (resolvedLocation) url.searchParams.set("location", resolvedLocation);
+    url.searchParams.set("pageToken", page.pageToken);
+    url.searchParams.set("maxResults", "1000");
+    const context = { ...diagnostic, operation: "query-page", jobId };
+    page = await bigQueryJson(url.toString(), {}, context);
+    throwBigQueryJobError(page, context);
+  }
+  if (rows.length !== expected) throw billingResultError("BQ_RESULTS_INCOMPLETE");
+  if (rows.some(row => row.currency !== rows[0].currency)) throw billingResultError();
   return {
-    rows: bigQueryRows(body),
+    rows,
     totalBytesProcessed: Number(body?.totalBytesProcessed || 0),
     totalBytesBilled: Number(body?.totalBytesBilled || 0),
     cacheHit: Boolean(body?.cacheHit),
@@ -5163,7 +5225,8 @@ function summarizeBillingRows(rows, predicate) {
   let credits = 0;
   let netCost = 0;
 
-  rows.filter(predicate).forEach((row) => {
+  const selected = rows.filter(predicate);
+  selected.forEach((row) => {
     const gross = Number(row.gross_cost || 0);
     const credit = Number(row.credits || 0);
     const net = Number(row.net_cost || gross + credit);
@@ -5198,6 +5261,7 @@ function summarizeBillingRows(rows, predicate) {
     }));
 
   return {
+    rowCount: selected.length,
     grossCost: Number(grossCost.toFixed(8)),
     credits: Number(credits.toFixed(8)),
     netCost: Number(netCost.toFixed(8)),
@@ -5214,7 +5278,8 @@ let firebaseCostMemoryCache = null;
 exports.firebaseOfficialCost = onCall(
   {
     region: "us-central1",
-    // Non-secret billing configuration uses Firebase parameters (not Secret Manager).
+    // Explicitly clear legacy Secret Manager bindings in the update mask.
+    secrets: [],
     serviceAccount: "thought-garden-cost-reader@idea-pocket-56063.iam.gserviceaccount.com",
     timeoutSeconds: 60,
     memory: "256MiB",
