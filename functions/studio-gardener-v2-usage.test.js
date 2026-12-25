@@ -39,7 +39,7 @@ const plannerCost =
 
 near(
   plannerCost,
-  0.000422
+  0.00381
 );
 
 const summary =

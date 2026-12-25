@@ -121,7 +121,7 @@
 
 /* AI V2 operations usage UI · 2026-09-04
    Keep the legacy renderer as a compatibility base, then replace only the
-   sections whose production engines have moved to GPT-5.6 V2. */
+   sections whose production engines have moved to the V2 pipeline. */
 (function installAiV2OperationsUsageUi(){
   if(typeof window.renderStudioUsage!=="function"){
     console.warn("[ai-v2-usage-ui] renderStudioUsage not found; patch skipped.");
@@ -220,14 +220,14 @@
     const remaining=Math.max(0,Number(data?.remaining??(limit-used))||0);
 
     return `
-      <span class="ai-usage-section-title">🌿 Studio 정원사 V2 · Luna → Terra</span>
+      <span class="ai-usage-section-title">🌿 Studio 정원사 V2${data?.textModel==="gpt-6.2-sol"?" · GPT-6.2 Sol":""}</span>
       <span>오늘 분석</span><span class="value">${used} / ${limit}회</span>
       <span>남은 분석</span><span class="value">${remaining}회</span>
       <span>개입 결과</span><span class="value">질문·제안 ${number(studio.spokenInterventions)}회 · 침묵 ${number(studio.silentRuns)}회</span>
-      <span>Luna 판단</span><span class="value">${routeText(luna)}</span>
-      <span>Luna 비용</span><span class="value">약 ${money(luna.estimatedCostUsd)}</span>
-      <span>Terra 표현</span><span class="value">${routeText(terra)}</span>
-      <span>Terra 비용</span><span class="value">약 ${money(terra.estimatedCostUsd)}</span>
+      <span>판단</span><span class="value">${routeText(luna)}</span>
+      <span>분석 비용</span><span class="value">약 ${money(luna.estimatedCostUsd)}</span>
+      <span>표현</span><span class="value">${routeText(terra)}</span>
+      <span>생성 비용</span><span class="value">약 ${money(terra.estimatedCostUsd)}</span>
       <span>V2 생성비 합계</span><span class="value">약 ${money(studio.generationEstimatedCostUsd)}</span>`;
   }
 
@@ -240,16 +240,16 @@
     const legacyCost=number(data?.bloomingInterviewEstimatedCostUsd);
 
     return `
-      <span class="ai-usage-section-title">🎙️ Blooming Interview V2 · Luna → Terra</span>
+      <span class="ai-usage-section-title">🎙️ Blooming Interview V2${data?.textModel==="gpt-6.2-sol"?" · GPT-6.2 Sol":""}</span>
       <span>V2 준비 분석</span><span class="value">${number(v2.runs)}회</span>
       <span>준비된 질문</span><span class="value">${number(v2.preparedQuestions)}개</span>
-      <span>Luna 후보 선별</span><span class="value">${routeText(luna)}</span>
-      <span>Luna 비용</span><span class="value">약 ${money(luna.estimatedCostUsd)}</span>
-      <span>Terra 질문 생성</span><span class="value">${routeText(terra)}</span>
-      <span>Terra 비용</span><span class="value">약 ${money(terra.estimatedCostUsd)}</span>
+      <span>후보 선별</span><span class="value">${routeText(luna)}</span>
+      <span>분석 비용</span><span class="value">약 ${money(luna.estimatedCostUsd)}</span>
+      <span>질문 생성</span><span class="value">${routeText(terra)}</span>
+      <span>생성 비용</span><span class="value">약 ${money(terra.estimatedCostUsd)}</span>
       <span>V2 비용 합계</span><span class="value">약 ${money(v2.totalEstimatedCostUsd)}</span>
       ${legacyCount||legacyCost
-        ?`<span>이전 GPT-5.4 mini 기록</span><span class="value">${legacyCount}회 · 약 ${money(legacyCost)}</span>`
+        ?`<span>기존 방식 사용분</span><span class="value">${legacyCount}회 · 약 ${money(legacyCost)}</span>`
         :""
       }`;
   }
@@ -263,21 +263,21 @@
     const legacyCost=number(data?.betweenThoughtsEstimatedCostUsd);
 
     return `
-      <span class="ai-usage-section-title">🌿 두 생각 사이 V2 · Luna → Terra → Luna</span>
+      <span class="ai-usage-section-title">🌿 두 생각 사이 V2${data?.textModel==="gpt-6.2-sol"?" · GPT-6.2 Sol":""}</span>
       <span>후보 묶음 요청</span><span class="value">${number(v2.curationAttempts)} / 4회</span>
       <span>질문 요청</span><span class="value">${number(v2.questionAttempts)} / 12회</span>
       <span>완료</span><span class="value">큐레이션 ${number(v2.curations)}회 · 질문 ${number(v2.questions)}개</span>
-      <span>Luna 탐색·검증·판정</span><span class="value">${routeText(luna)}</span>
-      <span>Luna 비용</span><span class="value">약 ${money(luna.estimatedCostUsd)}</span>
-      <span>Terra 질문 생성</span><span class="value">${routeText(terra)}</span>
-      <span>Terra 비용</span><span class="value">약 ${money(terra.estimatedCostUsd)}</span>
+      <span>탐색·검증·판정</span><span class="value">${routeText(luna)}</span>
+      <span>분석 비용</span><span class="value">약 ${money(luna.estimatedCostUsd)}</span>
+      <span>질문 생성</span><span class="value">${routeText(terra)}</span>
+      <span>생성 비용</span><span class="value">약 ${money(terra.estimatedCostUsd)}</span>
       <span>V2 비용 합계</span><span class="value">약 ${money(v2.totalEstimatedCostUsd)}</span>
       ${number(v2.unclassifiedTotalTokens)
         ?`<span>분리 계측 전 V2 기록</span><span class="value">${tokenText(v2.unclassifiedTotalTokens)} tokens · 모델별 비용 분리 불가</span>`
         :""
       }
       ${legacyCount||legacyCost
-        ?`<span>이전 GPT-5.4 mini 기록</span><span class="value">${legacyCount}회 · 약 ${money(legacyCost)}</span>`
+        ?`<span>기존 방식 사용분</span><span class="value">${legacyCount}회 · 약 ${money(legacyCost)}</span>`
         :""
       }`;
   }
@@ -375,11 +375,9 @@
     if(!note)return;
 
     note.innerHTML=
-      `<b>현재 production 모델 구조</b><br>
-      Studio 정원사는 Luna가 개입 여부를 판단하고 Terra가 실제 질문·다듬기 제안을 표현합니다.
-      Blooming Interview는 Luna가 과거 생각 후보를 선별한 뒤 Terra가 질문을 만듭니다.
-      두 생각 사이는 Luna가 후보 탐색·원문 검증·최종 판정을 맡고 Terra가 실제 질문을 생성합니다.
-      다층 생각 색인과 글의 갈래 찾기는 현재 production에서 아직 GPT-5.4 mini를 사용합니다.
+      `<b>AI 사용량 안내</b><br>
+      생각 색인, 정원사, 블루밍 인터뷰, 두 생각 사이와 글의 갈래 찾기를 단계별로 집계합니다.
+      줄기와 관련 생각을 추천할 때는 검색 후보의 원문을 비교합니다.
       의미 검색은 text-embedding-3-small을 사용합니다.<br><br>
       실제 청구액이 아니라 OpenAI 응답의 실제 토큰 사용량에 각 모델의 현재 단가를 곱한 추정값입니다.
       같은 맥락의 서버 캐시가 사용되거나 AI가 호출되지 않은 단계는 토큰이 추가되지 않습니다.`;
@@ -423,9 +421,7 @@
         betweenHtml(data)
       );
 
-      // 다층 생각 색인과 글의 갈래 찾기는
-      // 실제 production이 아직 GPT-5.4 mini이므로
-      // 기존 renderer의 정확한 라벨을 그대로 둔다.
+
 
       addGardenerRetrievalRow(
         grid,

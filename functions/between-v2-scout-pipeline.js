@@ -119,6 +119,7 @@ async function requestLunaStructured({ prompt, payload, schema, schemaName, maxO
     headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL_ROUTES.discovery,
+      store: false,
       input: [
         { role: "system", content: prompt },
         { role: "user", content: JSON.stringify(payload) }

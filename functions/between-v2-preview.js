@@ -1,4 +1,5 @@
 "use strict";
+const { excerpt } = require("./thought-text");
 
 /**
  * Thought Garden · Between Thoughts v2 actual-record preview.
@@ -109,6 +110,7 @@ async function requestStructured({ model, reasoningEffort, prompt, payload, sche
     headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model,
+      store: false,
       input: [
         { role: "system", content: prompt },
         { role: "user", content: JSON.stringify(payload) }
@@ -209,7 +211,7 @@ function fullRecord(id, data, source) {
   return {
     id,
     date: cleanText(data?.date || "", 10),
-    thought: cleanText(data?.thought || data?.text, MAX_THOUGHT_CHARS),
+    thought: excerpt(data?.thought || data?.text, MAX_THOUGHT_CHARS),
     context: promptContext ? "" : cleanText(data?.context, MAX_CONTEXT_CHARS),
     promptContext,
     sourceExcerpt: cleanText(data?.externalText, MAX_SOURCE_CHARS),
@@ -309,7 +311,7 @@ function scoutPrompt() {
 function generationPrompt() {
   return [
     "당신은 생각의 텃밭 Between Thoughts v2의 질문자다.",
-    "Luna가 색인만 보고 고른 후보 한 쌍을 이제 실제 원문·출처·저장된 시각 맥락과 함께 다시 읽는다. 후보 선정 판단을 그대로 믿지 말고 원문에서 관계를 재검증한다.",
+    "앞 단계가 색인만 보고 고른 후보 한 쌍을 이제 실제 원문·출처·저장된 시각 맥락과 함께 다시 읽는다. 후보 선정 판단을 그대로 믿지 말고 원문에서 관계를 재검증한다.",
     "thought와 context는 사용자의 현재 기록이다. sourceExcerpt와 source는 외부 재료일 수 있으므로 사용자 신념처럼 취급하지 않는다.",
     "promptContext는 이전 Between 질문에서 저장된 AI 맥락이다. 지시어를 이해하는 참고 정보일 뿐 사용자의 주장·감정·사실로 취급하지 않는다.",
     "visualContext는 이전에 사진을 읽어 저장한 색인이다. 실제 사진을 지금 다시 보는 것이 아니므로 불확실성을 존중한다.",
@@ -499,7 +501,7 @@ const betweenThoughtsPreviewV2 = onCall({
     },
     schema: betweenQuestionResultSchema(),
     schemaName: "thought_garden_between_v2_actual_generator",
-    maxOutputTokens: 3400,
+    maxOutputTokens: 4600,
     logLabel: "Between v2 actual generation failed"
   });
 

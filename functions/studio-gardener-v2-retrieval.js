@@ -1,4 +1,5 @@
 "use strict";
+const { excerpt } = require("./thought-text");
 
 const { cleanText } = require("./ai-v2-core");
 
@@ -8,7 +9,7 @@ const STUDIO_RETRIEVAL_RESULT_LIMIT = 6;
 const STUDIO_RETRIEVAL_QUERY_MAX_CHARS = 7000;
 
 function clip(value, max) {
-  return cleanText(value, max);
+  return excerpt(value, max);
 }
 
 function buildStudioRetrievalQuery(context = {}) {

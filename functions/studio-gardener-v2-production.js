@@ -1,4 +1,5 @@
 "use strict";
+const { solCounters } = require("./sol-meter");
 
 const crypto =
   require("node:crypto");
@@ -81,7 +82,7 @@ const STUDIO_GARDENER_MAX_DAILY_LIMIT =
   100;
 
 const STUDIO_GARDENER_PRODUCTION_VERSION =
-  2;
+  3;
 
 function koreaDateKey() {
   const parts =
@@ -756,6 +757,12 @@ async function writeStudioGardenerRun({
           delta.silent
         ),
 
+      ...solCounters("studioV2Planner", {
+        inputTokens: delta.plannerInputTokens,
+        cachedInputTokens: delta.plannerCachedInputTokens,
+        outputTokens: delta.plannerOutputTokens
+      }, n => FieldValue.increment(n)),
+
       studioV2PlannerCalls:
         FieldValue.increment(
           delta.plannerCalls
@@ -780,6 +787,12 @@ async function writeStudioGardenerRun({
         FieldValue.increment(
           delta.plannerReasoningTokens
         ),
+
+      ...solCounters("studioV2Generator", {
+        inputTokens: delta.generatorInputTokens,
+        cachedInputTokens: delta.generatorCachedInputTokens,
+        outputTokens: delta.generatorOutputTokens
+      }, n => FieldValue.increment(n)),
 
       studioV2GeneratorCalls:
         FieldValue.increment(

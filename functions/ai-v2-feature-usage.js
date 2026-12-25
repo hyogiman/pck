@@ -1,4 +1,5 @@
 "use strict";
+const { solCounters, splitCost } = require("./sol-meter");
 
 const {
   FieldValue
@@ -13,8 +14,7 @@ const {
 );
 
 const {
-  STUDIO_GARDENER_V2_PRICING,
-  estimatedTextCostUsd
+  PREVIOUS_PRICING,
 } = require(
   "./studio-gardener-v2-usage"
 );
@@ -188,6 +188,7 @@ function routeUsagePatch({
     normalizedUsage(usage);
 
   return {
+    ...(model === MODEL_ROUTES.speaking ? solCounters(p + r, u, n => FieldValue.increment(n)) : {}),
     [`${p}${r}Calls`]:
       FieldValue.increment(
         nonnegative(calls)
@@ -281,11 +282,7 @@ function summarizeRoute(
     result.inputTokens +
     result.outputTokens;
 
-  result.estimatedCostUsd =
-    estimatedTextCostUsd({
-      ...result,
-      pricing
-    });
+  result.estimatedCostUsd = splitCost(src, prefix + route, result, pricing);
 
   return result;
 }
@@ -299,7 +296,7 @@ function summarizeLunaTerra(
       data,
       prefix,
       "Luna",
-      STUDIO_GARDENER_V2_PRICING
+      PREVIOUS_PRICING
         .planner,
       MODEL_ROUTES.discovery
     );
@@ -309,7 +306,7 @@ function summarizeLunaTerra(
       data,
       prefix,
       "Terra",
-      STUDIO_GARDENER_V2_PRICING
+      PREVIOUS_PRICING
         .generator,
       MODEL_ROUTES.speaking
     );

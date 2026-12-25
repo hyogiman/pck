@@ -8,7 +8,7 @@ const STUDIO_LUNA_SCHEMA_NAME =
   "studio_gardener_v2_plan";
 
 const STUDIO_LUNA_MAX_OUTPUT_TOKENS =
-  1200;
+  3000;
 
 function emptyUsage() {
   return {
@@ -107,6 +107,7 @@ function buildStudioLunaRequestBody({
     model:
       MODEL_ROUTES.discovery,
 
+    store: false,
     input: [
       {
         role: "system",

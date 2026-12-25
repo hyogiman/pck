@@ -7,8 +7,8 @@ const {
   selectBestQuestion
 } = require("./ai-v2-core");
 
-assert.equal(MODEL_ROUTES.index, "gpt-5.6-luna");
-assert.equal(MODEL_ROUTES.speaking, "gpt-5.6-terra");
+assert.equal(MODEL_ROUTES.index, "gpt-6.2-sol");
+assert.equal(MODEL_ROUTES.speaking, "gpt-6.2-sol");
 assert.equal(containsEvidence("육아 때문에 글의 흐름이 끊겼다", "글의 흐름이 끊겼다"), true);
 assert.equal(containsEvidence("육아 때문에 글의 흐름이 끊겼다", "자유를 잃었다"), false);
 

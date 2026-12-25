@@ -1,6 +1,7 @@
 "use strict";
 
-const STUDIO_GARDENER_V2_PRICING =
+const { SOL_PRICE, splitCost } = require("./sol-meter");
+const PREVIOUS_PRICING =
   Object.freeze({
     planner: Object.freeze({
       model:
@@ -38,6 +39,10 @@ const STUDIO_GARDENER_V2_PRICING =
         0.02
     })
   });
+
+const STUDIO_GARDENER_V2_PRICING = Object.freeze({
+  planner: SOL_PRICE, generator: SOL_PRICE, embedding: PREVIOUS_PRICING.embedding
+});
 
 function nonnegative(
   value
@@ -152,14 +157,7 @@ function summarizeStudioV2Usage(
       )
   };
 
-  planner.estimatedCostUsd =
-    estimatedTextCostUsd({
-      ...planner,
-
-      pricing:
-        STUDIO_GARDENER_V2_PRICING
-          .planner
-    });
+  planner.estimatedCostUsd = splitCost(data, "studioV2Planner", planner, PREVIOUS_PRICING.planner);
 
   const generator = {
     model:
@@ -201,14 +199,7 @@ function summarizeStudioV2Usage(
       )
   };
 
-  generator.estimatedCostUsd =
-    estimatedTextCostUsd({
-      ...generator,
-
-      pricing:
-        STUDIO_GARDENER_V2_PRICING
-          .generator
-    });
+  generator.estimatedCostUsd = splitCost(data, "studioV2Generator", generator, PREVIOUS_PRICING.generator);
 
   const retrieval = {
     model:
@@ -296,6 +287,7 @@ function summarizeStudioV2Usage(
 }
 
 module.exports = {
+  PREVIOUS_PRICING,
   STUDIO_GARDENER_V2_PRICING,
   nonnegative,
   estimatedTextCostUsd,

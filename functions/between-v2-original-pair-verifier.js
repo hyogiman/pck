@@ -1,4 +1,5 @@
 "use strict";
+const { excerpt } = require("./thought-text");
 
 /**
  * Thought Garden · Between Thoughts v2 original-text pair verifier.
@@ -59,7 +60,7 @@ function fullRecord(id, data, source) {
   return {
     id,
     date: cleanText(data?.date || "", 10),
-    thought: cleanText(data?.thought || data?.text, MAX_THOUGHT_CHARS),
+    thought: excerpt(data?.thought || data?.text, MAX_THOUGHT_CHARS),
     context: promptContext ? "" : cleanText(data?.context, MAX_CONTEXT_CHARS),
     promptContext,
     sourceExcerpt: cleanText(data?.externalText, MAX_SOURCE_CHARS),
@@ -125,6 +126,7 @@ async function requestLunaStructured({ prompt, payload, schema, schemaName, maxO
     headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL_ROUTES.discovery,
+      store: false,
       input: [
         { role: "system", content: prompt },
         { role: "user", content: JSON.stringify(payload) }

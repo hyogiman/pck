@@ -1,4 +1,5 @@
 "use strict";
+const { excerpt } = require("./thought-text");
 
 const {
   QUESTION_SCORE_FIELDS,
@@ -54,7 +55,7 @@ function authoredStudioText(context = {}) {
   return [
     cleanText(context.projectTitle, 600),
     ...previous,
-    cleanText(context.currentDraft, 8000)
+    excerpt(context.currentDraft, 8000)
   ].filter(Boolean).join("\n\n");
 }
 
@@ -62,7 +63,7 @@ function materialText(material) {
   if (!material || typeof material !== "object") return "";
   return [
     cleanText(material.text, 12000),
-    cleanText(material.thought, 8000),
+    excerpt(material.thought, 8000),
     cleanText(material.context, 3000),
     cleanText(material.sourceExcerpt, 3000),
     cleanText(material.excerpt, 3000)
@@ -185,7 +186,7 @@ function repeatedQuestion(question, context = {}) {
 function studioQuestionSources(context = {}) {
   return {
     primary: authoredStudioText(context),
-    draft: cleanText(context.currentDraft, 8000),
+    draft: excerpt(context.currentDraft, 8000),
     materials: (Array.isArray(context.materials) ? context.materials : [])
       .map(materialText)
       .filter(Boolean)

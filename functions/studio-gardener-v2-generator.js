@@ -1,4 +1,5 @@
 "use strict";
+const { excerpt } = require("./thought-text");
 
 const {
   MODEL_ROUTES,
@@ -213,10 +214,11 @@ function studioGeneratorPrompt(
   mode
 ) {
   const base = [
-    "당신은 생각의 텃밭 Studio Gardener의 Terra다.",
-    "Luna가 이미 개입 여부와 행동 종류를 결정했다.",
-    "당신은 다시 행동을 선택하거나 재판단하지 않는다.",
-    "당신의 역할은 Luna의 계획에 따라 사용자가 실제로 보게 될 한 번의 개입을 만드는 것이다.",
+    "당신은 생각의 텃밭 Studio Gardener의 질문 작성자다.",
+    "설계자가 이미 개입 여부와 행동 종류를 결정했다.",
+    "설계된 범위 안에서만 작성하고 다시 행동을 선택하거나 재판단하지 않는다.",
+    "plan.reason은 해석 가설이다. currentDraft와 대조해 전제가 어긋나면 그 가설로 묻지 말고 silent를 택한다. 시작 갈래와 참고 자료는 배경이며 사용자 본인의 결론이나 인용 근거가 아니다.",
+    "당신의 역할은 설계자의 계획에 따라 사용자가 실제로 보게 될 한 번의 개입을 만드는 것이다.",
     "사용자가 쓰지 않은 사실, 감정, 동기, 사건을 만들어내지 않는다.",
     "근거 문구는 입력 원문에 실제 존재하는 연속된 짧은 표현을 그대로 사용한다.",
     "최대 3개 후보를 만들고 품질을 냉정하게 점수화한다.",
@@ -239,10 +241,10 @@ function studioGeneratorPrompt(
 
       "evidence.primary는 현재 Studio 글 또는 이전 Studio 글에서 실제 문구를 복사한다.",
 
-      "특히 evidence.primary는 Luna가 선택한 plan.primaryEvidence를 그대로 사용하거나 그 안의 연속된 짧은 구절만 사용한다. 다른 Studio 문구로 논점을 바꾸지 않는다.",
+      "특히 evidence.primary는 설계자가 선택한 plan.primaryEvidence를 그대로 사용하거나 그 안의 연속된 짧은 구절만 사용한다. 다른 Studio 문구로 논점을 바꾸지 않는다.",
 
       mode === "connect"
-        ? "connect에서는 반드시 Luna가 고른 selectedMaterial 하나만 사용한다. 단순히 같은 주제라는 이유로 연결하지 말고, 두 생각을 함께 볼 때 새로운 생각이 생기는 질문을 만든다."
+        ? "connect에서는 반드시 설계자가 고른 selectedMaterial 하나만 사용한다. 단순히 같은 주제라는 이유로 연결하지 말고, 두 생각을 함께 볼 때 새로운 생각이 생기는 질문을 만든다."
         : "",
 
       mode === "connect"
@@ -309,7 +311,7 @@ function compactGeneratorMaterial(
       ),
 
     thought:
-      cleanText(
+      excerpt(
         material.thought ||
         material.text,
         5000
@@ -361,6 +363,18 @@ function selectedMaterialForPlan(
   return compactGeneratorMaterial(
     material
   );
+}
+
+function generatorBackground(context) {
+  const { startingPath, thread, referenceMaterials } =
+    require("./studio-gardener-v2-planner").buildStudioPlannerInput(context);
+  return {
+    startingPath, thread,
+    referenceMaterials: referenceMaterials.map(m => ({
+      date: m.date, role: m.role, thought: excerpt(m.thought, 540),
+      sourceExcerpt: excerpt(m.sourceExcerpt, 240)
+    }))
+  };
 }
 
 function buildStudioGeneratorInput({
@@ -495,7 +509,7 @@ function buildStudioGeneratorInput({
     },
 
     currentDraft:
-      cleanText(
+      excerpt(
         context.currentDraft,
         6000
       ),
@@ -503,6 +517,7 @@ function buildStudioGeneratorInput({
     previousSlots,
 
     previousQuestions,
+    ...generatorBackground(context),
 
     selectedMaterial:
       selectedMaterialForPlan(

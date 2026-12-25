@@ -1,4 +1,5 @@
 "use strict";
+const { excerpt } = require("./thought-text");
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { logger } = require("firebase-functions");
@@ -57,7 +58,7 @@ function fragmentRef(uid, fragmentId) {
   return db.collection("users").doc(uid).collection("fragments").doc(fragmentId);
 }
 function fragmentText(fragment) {
-  return cleanText(fragment?.thought || fragment?.text, 14000);
+  return excerpt(fragment?.thought || fragment?.text, 14000);
 }
 function fragmentDateMs(fragment) {
   return ms(fragment?.createdAt) || ms(fragment?.date ? `${fragment.date}T12:00:00` : "") || ms(fragment?.updatedAt);
@@ -168,6 +169,7 @@ async function callStructuredOpenAI({ model, reasoningEffort, systemPrompt, user
     headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model,
+      store: false,
       input: [
         { role: "system", content: systemPrompt },
         { role: "user", content: JSON.stringify(userPayload) }
@@ -325,7 +327,7 @@ function scoutPayload(candidates) {
   return candidates.map((f) => ({
     id: f.id,
     date: cleanText(f.date, 20),
-    thought: fragmentText(f).slice(0, 1600),
+    thought: excerpt(fragmentText(f), 1600),
     context: cleanText(f.context, 500) || null,
     externalText: cleanText(f.externalText, 600) || null,
     starred: !!f.starred,
@@ -347,7 +349,7 @@ async function prepareNewQuestion(uid, token, history) {
     userPayload: { mode: "blooming-v2-scout", candidates: scoutPayload(candidates) },
     schema: scoutSchema(),
     schemaName: "thought_garden_blooming_v2_scout",
-    maxOutputTokens: 900
+    maxOutputTokens: 2100
   });
   const pick = scout.parsed;
   if (!pick || pick.decision !== "candidate" || Number(pick.confidence || 0) < 80) {
@@ -377,7 +379,7 @@ async function prepareNewQuestion(uid, token, history) {
     },
     schema: questionResultSchema("blooming"),
     schemaName: "thought_garden_blooming_v2_final",
-    maxOutputTokens: 2400
+    maxOutputTokens: 4200
   });
   const selected = selectBestQuestion(final.parsed, { mode: "blooming", sources: { primary: thought } });
   if (selected.decision !== "speak") {

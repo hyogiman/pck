@@ -5,7 +5,7 @@ const {
 } = require("./ai-v2-core");
 
 const STUDIO_TERRA_MAX_OUTPUT_TOKENS =
-  1800;
+  4200;
 
 function emptyUsage() {
   return {
@@ -110,6 +110,7 @@ function buildStudioTerraRequestBody({
     model:
       MODEL_ROUTES.speaking,
 
+    store: false,
     input: [
       {
         role: "system",
