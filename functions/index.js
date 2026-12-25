@@ -667,6 +667,9 @@ exports.findRelatedFragments = onCall(
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Google 로그인 후 사용할 수 있습니다.");
 
+    if (["gardenSearch", "gardenSeason"].includes(request.data?.action)) {
+      return require("./garden-search").handle({ request, db, embed: requestEmbeddings });
+    }
     const fragmentId = safeId(request.data?.fragmentId, "생각 조각");
     const col = db.collection("users").doc(uid).collection("fragments");
     const currentSnap = await col.doc(fragmentId).get();
@@ -3894,8 +3897,17 @@ exports.studioGardenerUsage = onCall(
     const studioGardenerRetrievalEmbeddingCount =
       studioV2Usage.retrieval.embeddingCount;
 
+    const gardenSearch = {
+      queries: Number(data.gardenQueryCount || 0),
+      queryTokens: Number(data.gardenQueryTokens || 0),
+      reports: Number(data.gardenSeasonCount || 0),
+      inputTokens: Number(data.gardenSeasonInputTokens || 0),
+      cachedInputTokens: Number(data.gardenSeasonCachedInputTokens || 0),
+      outputTokens: Number(data.gardenSeasonOutputTokens || 0)
+    };
+    gardenSearch.seasonUsd = cost(gardenSearch, SOL_PRICE);
     const embeddingTokens =
-      fragmentEmbeddingTokens +
+      gardenSearch.queryTokens + fragmentEmbeddingTokens +
       studioMaterialEmbeddingTokens +
       studioGardenerRetrievalEmbeddingTokens;
 
@@ -3908,7 +3920,7 @@ exports.studioGardenerUsage = onCall(
       outputTokens: Number(data.linkingOutputTokens || 0)
     };
     linking.estimatedCostUsd = cost(linking, SOL_PRICE);
-    const totalEstimatedCostUsd = linking.estimatedCostUsd + gardenerEstimatedCostUsd + bloomingInterviewEstimatedCostUsd + betweenThoughtsEstimatedCostUsd + thoughtIndexEstimatedCostUsd + studioPathEstimatedCostUsd + embeddingEstimatedCostUsd;
+    const totalEstimatedCostUsd = gardenSearch.seasonUsd + linking.estimatedCostUsd + gardenerEstimatedCostUsd + bloomingInterviewEstimatedCostUsd + betweenThoughtsEstimatedCostUsd + thoughtIndexEstimatedCostUsd + studioPathEstimatedCostUsd + embeddingEstimatedCostUsd;
 
     return {
       ok: true,
@@ -3923,7 +3935,7 @@ exports.studioGardenerUsage = onCall(
       gardenerEstimatedCostUsd: Number(gardenerEstimatedCostUsd.toFixed(8)),
 
       studioV2: studioV2Usage,
-      linking, textModel: MODEL_ROUTES.speaking,
+      gardenSearch, linking, textModel: MODEL_ROUTES.speaking,
 
       studioGardenerRetrievalEmbeddingTokens,
       studioGardenerRetrievalEmbeddingCount,

@@ -1,4 +1,4 @@
 {
-  "release": "web-article-preview-01",
-  "functions": ["thoughtIndexFragment"]
+  "release": "combined-search-season-01",
+  "functions": ["findRelatedFragments","studioGardenerUsage"]
 }
