@@ -1440,9 +1440,9 @@
     <div class="modal-head"><div><div class="eyebrow">SEARCH</div><h2>전체 검색</h2></div><button class="close-btn" data-close="searchDialog" type="button">✕</button></div>
     <div class="field garden-search-bar">
       <input class="input" id="searchInput" aria-label="검색어" placeholder="생각·문장·책·영상·Thread·프로젝트 모두 검색" enterkeyhint="search" autocomplete="off" />
-      <button type="button" id="gardenSearchGo" class="btn primary" hidden>의미 검색</button>
+      <button type="button" id="gardenSearchGo" class="btn primary" hidden>자연어 검색</button>
     </div>
-    <div class="helper" hidden id="gardenSearchHelp">입력하면 일반 검색이 됩니다. 의미 검색 버튼이나 엔터를 누르면 표현이 다른 글도 찾아봅니다.</div>
+    <div class="helper" hidden id="gardenSearchHelp">입력하면 일반 검색이 됩니다. 자연어 검색 버튼이나 엔터를 누르면 표현이 다른 글도 찾아봅니다.</div>
     <div class="helper" role="status" id="gardenSearchFeedback"></div>
     <div id="seasonSearch" class="season-box"></div>
     <div id="gardenSemanticResults"></div>
@@ -1713,7 +1713,7 @@
         </div>
         <div class="helper" id="gardenSearchHint" style="margin-top:9px"></div>
         <div class="helper" id="gardenSeasonState" role="status"></div>
-        <div class="helper" style="margin-top:9px">의미 검색 시 검색어를, 주간 추천 시 선정한 글 일부를 OpenAI로 보냅니다. 사용량에 따라 API 비용이 발생합니다.</div>
+        <div class="helper" style="margin-top:9px">자연어 검색 시 검색어를, 주간 추천 시 선정한 글 일부를 OpenAI로 보냅니다. 사용량에 따라 API 비용이 발생합니다.</div>
       </div>
     </details>
     <details class="setting-section">
@@ -1745,7 +1745,7 @@
       <summary><span>🌿 두 생각 사이</span><span class="setting-state" id="betweenThoughtsSettingState"></span></summary>
       <div class="setting-body">
         <div class="helper">다층 색인에서 유의미한 후보 조합을 최대 3개만 골라 대기열에 저장하고, 원문을 다시 읽는 질문은 한 번에 하나씩 만듭니다. 기본은 꺼짐이며, 꺼두면 라운지를 열어도 두 생각 사이와 관련된 GPT 호출이 발생하지 않습니다.</div>
-        <div class="setting-feature-row" style="margin-top:13px"><div><span class="setting-feature-title">두 생각 사이 사용</span><div class="setting-feature-copy">기존 조합과 답변은 지워지지 않습니다. 다시 켜면 저장된 조합부터 비용 없이 이어봅니다.</div></div><button class="btn setting-toggle" id="betweenThoughtsToggle" type="button">끄기</button></div>
+        <div class="setting-feature-row" style="margin-top:13px"><div><span class="setting-feature-title">두 생각 사이 사용</span><div class="setting-feature-copy">기존 조합과 답변은 지워지지 않습니다. 다시 켜면 저장된 조합부터 이어봅니다. 시간 초과 후 ‘저장된 결과 확인’은 AI를 호출하지 않습니다.</div></div><button class="btn setting-toggle" id="betweenThoughtsToggle" type="button">끄기</button></div>
         <div class="helper" id="betweenThoughtsHint" style="margin-top:9px"></div>
       </div>
     </details>
@@ -1781,6 +1781,7 @@
             <button class="btn soft usage-refresh" id="studioUsageRefresh" type="button">새로고침</button>
           </div>
           <div class="ai-usage-panel" id="studioUsagePanel">
+            <div class="helper" style="margin-bottom:10px">두 생각 사이의 요청 횟수는 시도한 횟수입니다. 비용은 기록된 토큰 기준 추정치이며, 응답이 끊긴 작업은 일부 누락될 수 있습니다.</div>
             <div class="ai-usage-grid" id="studioUsageGrid"><span>사용량</span><span class="value">메뉴를 열면 불러옵니다.</span></div>
             <div class="actions" style="margin-top:11px"><button class="btn soft" id="studioLimitPlus10" type="button">오늘 한도 +10회</button></div>
             <div class="ai-usage-note" id="studioUsageNote">실제 청구액이 아니라 OpenAI가 응답한 실제 토큰 사용량에 현재 모델 단가를 곱한 추정값입니다.</div>
@@ -1892,7 +1893,8 @@ const state={sources:[],fragments:[],trash:[],threads:[],projects:[],view:"captu
   bloomingCloudDay:null,bloomingCloudSyncPromise:null,
   studioPath:{threadId:null,items:[],loading:false,cached:false,model:"",pendingProject:null},
   bloomingInterview:{sourceId:null,question:null,model:null,returnAfterSaveId:null,busy:false},
-  betweenThoughts:{items:[],index:0,loading:false,busy:false,expanded:{},seenPairKeys:[],curationId:"",model:"",candidateSignature:"",curatedAtMs:0,noPair:false,manualReady:false,initialAttempted:false,errorMessage:"",pendingCount:0,lastAction:"load",weakPairSkipped:false}};
+  betweenThoughts:freshBetweenState()};
+function freshBetweenState(){return {items:[],index:0,loading:false,busy:false,expanded:{},seenPairKeys:[],curationId:"",model:"",candidateSignature:"",curatedAtMs:0,noPair:false,manualReady:false,initialAttempted:false,errorMessage:"",pendingCount:0,lastAction:"load",weakPairSkipped:false}}
 const $=id=>document.getElementById(id), $$=s=>[...document.querySelectorAll(s)];
 const esc=(v="")=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
 // YouTube·Google Books 같은 외부 API는 제목에 &quot;, &#39;, &amp; 같은 HTML 엔티티를 돌려줄 수 있다.
@@ -2981,9 +2983,9 @@ function migrationProgress(msg,sub){
   $("migrateSub").innerHTML=sub||"";
   if(!$("migrateDialog").open)$("migrateDialog").showModal();
 }
-function callFn(name,payload){
+function callFn(name,payload,options){
   const {api,functions}=state.firebase;
-  return api.httpsCallable(functions,name)(payload).then(r=>r.data);
+  return api.httpsCallable(functions,name,options)(payload).then(r=>r.data);
 }
 /* 생각 저장 자체는 절대 기다리지 않는다.
    Firebase 저장이 끝난 뒤 글과 첨부 사진을 함께 읽는 다층 생각 색인 함수를 한 번만 조용히 호출한다.
@@ -3156,7 +3158,7 @@ function attachRealtime(){
   );
   watchGardenAI();
 }
-function detachRealtime(){resetGardenAI(); realtimeUnsub.forEach(u=>{try{u&&u()}catch(e){}}); realtimeUnsub=[]; }
+function detachRealtime(){resetBetweenSession();resetGardenAI(); realtimeUnsub.forEach(u=>{try{u&&u()}catch(e){}}); realtimeUnsub=[]; }
 async function firebaseLoad(){
   const {api,db,uid}=state.firebase;
   for(const key of ["sources","fragments","threads","projects"]){
@@ -3814,6 +3816,17 @@ function renderBetweenThoughts(){
     box.innerHTML=`<div class="between-thought-empty">두 생각 사이 기능이 꺼져 있어요.<br>설정에서 켜기 전에는 AI 토큰을 사용하지 않습니다.</div>`;
     return;
   }
+  if(bt.loading||bt.checkOnly){
+    const copy=bt.loading?(bt.longWait?"분석에 시간이 걸리고 있습니다. 완료되면 결과를 저장합니다. 다시 누르지 않으셔도 됩니다.":
+      bt.lastAction==="status"?"저장된 결과를 확인하고 있어요.":bt.lastAction==="next"?"저장된 후보에서 질문을 만들고 있어요…":
+      bt.lastAction==="load"?"지난 후보를 확인하고 있어요…":"후보를 고르고 원문을 확인하고 있어요…"):
+      bt.waiting?"서버에서 분석 중입니다. 새 작업을 시작하지 않고 결과만 확인합니다.":bt.errorMessage;
+    box.innerHTML='<div class="between-thought-empty" role="status">'+(bt.loading?'<span class="ai-dot"></span> ':'')+esc(copy)+
+      (!bt.loading&&!bt.waiting?'<br>결과 확인에는 AI 비용이 들지 않습니다.':'')+'</div>';
+    setBetweenThoughtsNextButton("저장된 결과 확인",!bt.loading,bt.loading);
+    return;
+  }
+  const notice=bt.notice?'<div class="between-thought-empty">'+esc(bt.notice)+'</div>':"";
   const answered=answeredBetweenThoughtPairKeys();
 
   // 이미 답을 남긴 조합은 새로고침 뒤에도 다시 나타나지 않는다.
@@ -3828,48 +3841,32 @@ function renderBetweenThoughts(){
   if(pair.length===2&&item?.question){
     const key=betweenThoughtPairKey(item.fragmentIds);
     if(key&&!bt.seenPairKeys.includes(key))bt.seenPairKeys.push(key);
-    box.innerHTML=`<div class="between-thoughts-shell">${renderBetweenThoughtCard(pair[0],0)}<div class="between-thought-bridge"><span>🌱</span></div>${renderBetweenThoughtCard(pair[1],1)}<div style="text-align:center"><span class="between-curated-badge">✨ AI가 여러 생각 중 골라본 조합</span></div><div class="between-thought-prompt">두 생각 사이에 아직 쓰지 않은 이야기가 있을까요?</div><div class="between-thought-actions"><button class="btn primary" data-between-question type="button">✨ 이 두 생각 사이에서 질문 받기</button></div></div>`;
-    setBetweenThoughtsNextButton(bt.pendingCount?`다음 후보 질문 만들기 (${bt.pendingCount})`:"＋ 새 후보 묶음 찾기",true,false);
+    box.innerHTML=notice+`<div class="between-thoughts-shell">${renderBetweenThoughtCard(pair[0],0)}<div class="between-thought-bridge"><span>🌱</span></div>${renderBetweenThoughtCard(pair[1],1)}<div style="text-align:center"><span class="between-curated-badge">✨ AI가 여러 생각 중 골라본 조합</span></div><div class="between-thought-prompt">두 생각 사이에 아직 쓰지 않은 이야기가 있을까요?</div><div class="between-thought-actions"><button class="btn primary" data-between-question type="button">✨ 이 두 생각 사이에서 질문 받기</button></div></div>`;
+    setBetweenThoughtsNextButton(bt.pendingCount?`다음 질문 만들기 · AI (${bt.pendingCount})`:"＋ 새 후보 묶음 찾기",true,false);
     return;
   }
 
   setBetweenThoughtsNextButton("",false);
   const eligible=state.fragments.filter(betweenThoughtEligible);
-  if(eligible.length<2){box.innerHTML=`<div class="between-thought-empty">생각이 조금 더 쌓이면,<br>함께 읽을 두 생각을 찾아볼게요.</div>`;return}
+  if(eligible.length<2){box.innerHTML=notice+`<div class="between-thought-empty">생각이 조금 더 쌓이면,<br>함께 읽을 두 생각을 찾아볼게요.</div>`;return}
 
   const sig=betweenThoughtCandidateSignature();
   if(sig!==bt.candidateSignature){bt.candidateSignature=sig;if(!bt.items.length){bt.noPair=false;bt.index=0}}
 
-  if(bt.loading){
-    const copy=bt.lastAction==="next"
-      ?"준비해둔 다음 후보의 원문을 다시 읽고,<br>질문 하나를 만들고 있어요…"
-      :"다층 색인에서 후보 세 조합만 고른 뒤,<br>첫 조합의 원문을 다시 읽고 있어요…";
-    box.innerHTML=`<div class="between-thought-loading"><span class="ai-dot"></span> ${copy}</div>`;
-    return;
-  }
-
-  if(bt.errorMessage){
-    box.innerHTML=`<div class="between-thought-empty">두 생각을 살펴보는 중 잠시 멈췄어요.<br>${esc(bt.errorMessage)}</div>`;
-    const exhausted=/오늘 여기까지|한도|resource-exhausted/i.test(bt.errorMessage);
-    const hasPending=bt.pendingCount>0;
-    setBetweenThoughtsNextButton(exhausted?"오늘 AI 한도 사용 완료":hasPending?`다음 후보 다시 시도 (${bt.pendingCount})`:"＋ 새 후보 묶음 다시 찾기",true,exhausted);
-    return;
-  }
-
   if(bt.pendingCount>0){
-    box.innerHTML=`<div class="between-thought-empty">${bt.weakPairSkipped?"방금 후보는 원문에서 연결이 충분하지 않아 건너뛰었어요.<br>":""}준비된 후보 ${bt.pendingCount}개가 남아 있어요.<br>질문은 요청할 때 하나씩 만듭니다.</div>`;
-    setBetweenThoughtsNextButton(`다음 후보 질문 만들기 (${bt.pendingCount})`,true,false);
+    box.innerHTML=notice+`<div class="between-thought-empty">${bt.weakPairSkipped?"방금 후보는 원문에서 연결이 충분하지 않아 건너뛰었어요.<br>":""}준비된 후보 ${bt.pendingCount}개가 남아 있어요.<br>질문은 요청할 때 하나씩 만듭니다.</div>`;
+    setBetweenThoughtsNextButton(`다음 질문 만들기 · AI (${bt.pendingCount})`,true,false);
     return;
   }
 
   if(bt.manualReady){
-    box.innerHTML=`<div class="between-thought-empty">준비된 후보를 모두 살펴봤어요.<br>새 후보 묶음은 원할 때만 찾습니다.</div>`;
+    box.innerHTML=notice+`<div class="between-thought-empty">새 후보 묶음은 원할 때만 찾습니다.</div>`;
     setBetweenThoughtsNextButton("＋ 새 후보 묶음 찾기",true,false);
     return;
   }
 
   if(bt.noPair){
-    box.innerHTML=`<div class="between-thought-empty">지금은 억지로 두 생각을 이어 붙이지 않을게요.<br>원할 때 새 후보를 다시 찾아볼 수 있어요.</div>`;
+    box.innerHTML=notice+`<div class="between-thought-empty">지금은 억지로 두 생각을 이어 붙이지 않을게요.<br>원할 때 새 후보를 다시 찾아볼 수 있어요.</div>`;
     setBetweenThoughtsNextButton("↻ 새 후보 묶음 찾기",true,false);
     return;
   }
@@ -3879,44 +3876,91 @@ function renderBetweenThoughts(){
     else{bt.manualReady=true;renderBetweenThoughts()}
     return;
   }
-  box.innerHTML=`<div class="between-thought-empty">Google 계정을 연결하면,<br>AI가 함께 읽을 두 생각을 골라드려요.</div>`;
+  box.innerHTML=notice+`<div class="between-thought-empty">Google 계정을 연결하면,<br>AI가 함께 읽을 두 생각을 골라드려요.</div>`;
+}
+function resetBetweenSession(){
+  clearTimeout(state.betweenThoughts.timer);
+  state.betweenThoughts=freshBetweenState();
 }
 async function requestBetweenThoughtCuration(action="load"){
-  const bt=state.betweenThoughts;if(bt.loading||!betweenThoughtsEnabled())return;
-  const candidateIds=betweenThoughtCandidateIds();if(candidateIds.length<2)return renderBetweenThoughts();
-  if(!state.firebase.connected||!state.firebase.user||state.firebase.user.isAnonymous)return renderBetweenThoughts();
-
-  bt.loading=true;bt.initialAttempted=true;bt.expanded={};bt.errorMessage="";bt.manualReady=false;bt.lastAction=action;bt.weakPairSkipped=false;
-  setBetweenThoughtsNextButton("",false);renderBetweenThoughts();
-
-  try{
-    const answered=[...answeredBetweenThoughtPairKeys()];
-    const excludePairKeys=action==="load"
-      ?answered.slice(-60)
-      :[...new Set([...bt.seenPairKeys,...answered])].slice(-60);
-    const data=await callFn("betweenThoughtsCurateV2",{candidateIds,excludePairKeys,action});
-    if(data?.enabled===false){
-      localStorage.setItem(BETWEEN_THOUGHTS_ENABLED_KEY,"0");bt.items=[];bt.pendingCount=0;bt.manualReady=false;
-      setTimeout(()=>{renderBetweenThoughtsSettings();renderBetweenThoughts()},0);return;
-    }
-    const answeredSet=new Set(answered);
-    const item=(data?.item||(Array.isArray(data?.items)?data.items[0]:null));
-    const items=item&&Array.isArray(item?.fragmentIds)&&item.fragmentIds.length===2&&item.question
-      &&item.fragmentIds.every(id=>state.fragments.some(f=>f.id===id&&!f.deletedAt))
-      &&!answeredSet.has(betweenThoughtPairKey(item.fragmentIds))?[item]:[];
-
-    bt.items=items;bt.index=0;bt.pendingCount=Math.max(0,Number(data?.pendingCount||0));
-    bt.curationId=String(data?.curationId||"");bt.model=String(data?.model||"");bt.errorMessage=String(data?.errorMessage||"");
-    bt.curatedAtMs=Number(data?.generatedAtMs||Date.now());bt.noPair=!items.length&&!bt.pendingCount&&Boolean(data?.noPairReason);
-    bt.manualReady=!items.length&&!bt.pendingCount&&!bt.noPair;bt.weakPairSkipped=Boolean(data?.weakPairSkipped);
-  }catch(e){
-    console.error(e);bt.items=[];bt.noPair=false;bt.manualReady=true;bt.errorMessage=String(e?.message||"잠시 후 다시 시도해 주세요.");
-  }finally{bt.loading=false}
+  const bt=state.betweenThoughts,account=state.firebase.uid;
+  if(bt.loading||!betweenThoughtsEnabled())return;
+  const candidateIds=betweenThoughtCandidateIds();
+  if(candidateIds.length<2||!state.firebase.connected||!state.firebase.user||state.firebase.user.isAnonymous)return renderBetweenThoughts();
+  const current=()=>bt===state.betweenThoughts&&account===state.firebase.uid&&betweenThoughtsEnabled();
+  clearTimeout(bt.timer);
+  Object.assign(bt,{loading:true,initialAttempted:true,expanded:{},errorMessage:"",manualReady:false,
+    lastAction:action,weakPairSkipped:false,checkOnly:false,waiting:false,notice:""});
   renderBetweenThoughts();
+  const slow=setTimeout(()=>{if(current()&&bt.loading){bt.longWait=true;renderBetweenThoughts()}},35000);
+  try{
+    const answered=[...answeredBetweenThoughtPairKeys()].slice(-60);
+    const excludePairKeys=["status","load"].includes(action)?answered:[...new Set([...bt.seenPairKeys,...answered])].slice(-60);
+    const payload={action,candidateIds,excludePairKeys};
+    if(bt.queueVersion)payload.queueVersion=bt.queueVersion;
+    const data=await callFn("betweenThoughtsCurateV2",payload,{timeout:action==="status"?20000:555000});
+    if(!current())return;
+    if(data?.enabled===false){
+      localStorage.setItem(BETWEEN_THOUGHTS_ENABLED_KEY,"0");
+      resetBetweenSession();renderBetweenThoughtsSettings();renderBetweenThoughts();return;
+    }
+    if(!data?.queueVersion)throw Error("missing-queue-version");
+    if(data.pending){
+      bt.waiting=true;bt.checkOnly=true;
+      if((bt.polls||0)<40){
+        bt.polls=(bt.polls||0)+1;
+        bt.timer=setTimeout(()=>{if(current()&&!document.hidden)requestBetweenThoughtCuration("status")},15000);
+      }
+    }else{
+      bt.polls=0;bt.queueVersion=data.queueVersion;
+      const answeredSet=answeredBetweenThoughtPairKeys();
+      const item=data.item||data.items?.[0];
+      bt.items=item&&Array.isArray(item.fragmentIds)&&item.fragmentIds.length===2&&item.question
+        &&item.fragmentIds.every(id=>state.fragments.some(f=>f.id===id&&!f.deletedAt))
+        &&!answeredSet.has(betweenThoughtPairKey(item.fragmentIds))?[item]:[];
+      bt.index=0;bt.pendingCount=Math.max(0,Number(data.pendingCount||0));
+      bt.curationId=String(data.curationId||"");bt.model=String(data.model||"");
+      bt.curatedAtMs=Number(data.generatedAtMs||Date.now());bt.noPair=!bt.items.length&&!bt.pendingCount&&Boolean(data.noPairReason);
+      bt.manualReady=!bt.items.length&&!bt.pendingCount&&!bt.noPair;
+      bt.weakPairSkipped=Boolean(data.weakPairSkipped);
+      if(data.errorMessage){
+        bt.errorMessage=String(data.errorMessage);
+        bt.checkOnly=true;
+      }else if(data.previousFailed){
+        bt.notice=bt.pendingCount?"저장된 후보가 있습니다. 후보를 다시 찾지 않고 다음 질문을 만들 수 있습니다.":
+          "지난 작업의 완료를 확인하지 못해 저장된 결과만 불러왔습니다.";
+      }else if(action==="status"){
+        bt.notice=bt.manualReady?"저장된 새 결과가 없습니다. 추가 AI 요청은 보내지 않았습니다.":
+          "저장된 결과를 확인했습니다. 확인 과정에서 AI를 다시 호출하지 않았습니다.";
+      }
+    }
+  }catch(e){
+    if(!current())return;
+    bt.checkOnly=true;
+    bt.errorMessage=action==="status"?"서버 상태를 확인하지 못했습니다. 연결 후 다시 확인해 주세요.":
+      "응답을 받지 못했습니다. 서버에서 아직 작업 중일 수 있어요.";
+    // After an uncertain response, only the read-only route is allowed.
+    if(action!=="status")bt.timer=setTimeout(()=>{if(current()&&!document.hidden)requestBetweenThoughtCuration("status")},1800);
+  }finally{
+    clearTimeout(slow);bt.loading=false;bt.longWait=false;
+    if(current())renderBetweenThoughts();
+  }
 }
+document.addEventListener("visibilitychange",()=>{
+  const bt=state.betweenThoughts;
+  if(!document.hidden&&bt.checkOnly&&!bt.loading)requestBetweenThoughtCuration("status");
+});
 async function nextBetweenThoughtsPair(){
-  const bt=state.betweenThoughts;if(bt.loading||!betweenThoughtsEnabled())return;
-  await requestBetweenThoughtCuration(bt.pendingCount>0?"next":"new-batch");
+  const bt=state.betweenThoughts;
+  if(bt.loading||!betweenThoughtsEnabled())return;
+  if(bt.checkOnly||!bt.queueVersion)return requestBetweenThoughtCuration("status");
+  const next=bt.pendingCount>0;
+  if(!next||bt.notice){
+    if(!await askAppConfirm(next?"저장된 후보에서 질문 하나를 만듭니다. AI 비용이 발생합니다.":
+      "후보 선정과 원문 검증, 첫 질문 생성에 AI 비용이 발생합니다. 지금 새로 찾을까요?",
+      {title:next?"다음 질문을 만들까요?":"새 후보 묶음을 찾을까요?",confirmText:next?"질문 만들기":"새로 찾기",symbol:"🌿"}))return;
+  }
+  if(bt===state.betweenThoughts&&!bt.checkOnly)await requestBetweenThoughtCuration(next?"next":"new-batch");
 }
 function renderBetweenMiniThought(f){
   // 질문에 답하는 화면에서는 두 생각을 원문 그대로 읽을 수 있어야 한다.
@@ -4464,7 +4508,7 @@ function threadCard(t,compact=false){
     <span class="thread-index-count">${fs.length}</span>
   </button>`;
 }
-function openThread(id){
+function openThread(id,skipSuggestions=false){
   state.openThreadId=id;const t=state.threads.find(x=>x.id===id);if(!t)return;
   $("gardenIndex").classList.add("hidden");$("threadDetail").classList.remove("hidden");const fs=threadFragments(id);
   $("threadDetail").innerHTML=`<div class="detail-topline"><button class="back-btn" data-back-garden type="button">← Garden</button><div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end"><button class="text-btn" data-edit-thread="${t.id}" type="button">Thread 수정</button><button class="text-btn danger-text" data-delete-thread="${t.id}" type="button">Thread 삭제</button></div></div>
@@ -4472,7 +4516,7 @@ function openThread(id){
     <div class="thread-suggest-section hidden" id="threadSuggestSection"><div class="section-head"><div><h2>🌱 추천 생각</h2><p>이 Thread와 닿아 있을 수 있는 생각을 먼저 살펴봅니다.</p></div></div><div id="threadSuggestions"></div></div>
     <div class="section"><div class="section-head"><div><h2>생각의 변화</h2><p>각 생각에서 다시 한 갈래를 키워볼 수 있어요.</p></div></div>
     <div class="timeline">${fs.length?fs.map(f=>`<div class="timeline-item"><div class="date">${fmt((f.date||f.createdAt||"").slice(0,10))}</div>${fragmentCard(f,true,{threadId:id,threadChild:true})}</div>`).join(""):empty("🌱","아직 연결된 조각이 없어요.","오른쪽 아래 ＋로 이 Thread의 첫 생각을 남겨보세요.")}</div></div>`;
-  setTimeout(()=>loadThreadSuggestions(t.id),0);
+  if(!skipSuggestions)setTimeout(()=>loadThreadSuggestions(t.id),0);
 }
 async function loadThreadSuggestions(tid){
   const sec=$("threadSuggestSection"),box=$("threadSuggestions");if(!sec||!box)return;
@@ -4503,6 +4547,10 @@ function gardenAIActive(owner=gardenAI){
 }
 function resetGardenAI(){
   const previous=gardenAI;
+  if(state.seasonLink){
+    $("threadDialog").close();$("linkDialog").close();state.seasonLink=null;
+    state.pendingLinkFragmentId=null;state.pendingLinkFragmentIds=null;
+  }
   gardenAI=null;
   clearTimeout(previous?.timer);
   if($("searchDialog").open)$("searchDialog").close();
@@ -4601,15 +4649,67 @@ async function checkGardenSeason(retry=0){
   }catch{if(current())owner.status="failed"}
   if(current())renderGardenSeason();
 }
+function seasonSourceMatches(f,e){
+  if(!f||f.deletedAt)return false;
+  const ms=f.createdAt?.toMillis?.()??Date.parse(f.createdAt);
+  return ms===e.at && String(f.thought||f.text||"").includes(e.quote);
+}
+function openSeasonLink(){
+  const report=gardenAI?.report;
+  if(!gardenAIActive()||!report)return;
+  const ids=report.evidence.map(e=>e.id);
+  if(!report.evidence.every(e=>seasonSourceMatches(state.fragments.find(f=>f.id===e.id),e)))return renderGardenSeason();
+  if($("searchDialog").open)$("searchDialog").close();
+  openLinkDialogForFragments(ids);
+  state.seasonLink={owner:gardenAI,report,busy:false};
+  $("linkDialogTitle").textContent="변천사 원문 "+ids.length+"개를 연결할 Thread";
+}
+async function saveSeasonThread(thread,create){
+  const link=state.seasonLink;
+  if(!link||link.busy)return;
+  const {owner,report}=link;
+  const active=()=>state.seasonLink===link && gardenAIActive(owner) && owner.report===report;
+  if(!active())return toast("추천이 바뀌었습니다. 라운지에서 다시 열어 주세요.");
+  const {db,api,uid}=state.firebase;
+  const ref=(col,id)=>api.doc(db,"users",uid,col,id);
+  const target=ref("threads",thread.id);
+  const rows=report.evidence.map(e=>ref("fragments",e.id));
+  const dialog=$(create?"threadDialog":"linkDialog");
+  link.busy=true;
+  const buttons=[...dialog.querySelectorAll("button:not(:disabled)")];
+  buttons.forEach(b=>b.disabled=true);
+  try{
+    const count=await api.runTransaction(db,async tx=>{
+      const [dest,...docs]=await Promise.all([target,...rows].map(r=>tx.get(r)));
+      if(!active()||dest.exists()===create||!docs.every((d,i)=>seasonSourceMatches(d.data(),report.evidence[i])))throw Error("changed");
+      const now=new Date().toISOString(),stamp={updatedAt:now,updatedAtServer:api.serverTimestamp()};
+      let added=0;
+      docs.forEach((d,i)=>{
+        if((d.data().threadIds||[]).includes(thread.id))return;
+        tx.update(rows[i],{threadIds:api.arrayUnion(thread.id),...stamp});
+        added++;
+      });
+      if(create)tx.set(target,{...thread,...stamp,lastLinkedAt:now});
+      else if(added)tx.update(target,{...stamp,lastLinkedAt:now});
+      return added;
+    });
+    if(state.seasonLink!==link)return;
+    for(const e of report.evidence)delete state.threadMatchCache[e.id];
+    state.seasonLink=null;state.pendingLinkFragmentIds=null;state.pendingLinkFragmentId=null;
+    dialog.close();
+    toast(count?report.evidence.length+"개 원문을 ‘"+thread.title+"’에서 볼 수 있습니다.":"이미 모두 연결된 Thread입니다.");
+  }catch(e){
+    if(state.seasonLink===link)toast(e.message==="changed"?"원문이나 Thread가 변경되었습니다. 다시 열어 주세요.":"연결을 저장하지 못했습니다. 인터넷 연결을 확인해 주세요.");
+  }finally{
+    buttons.forEach(b=>b.disabled=false);link.busy=false;
+  }
+}
 function renderGardenSeason(){
   const owner=gardenAI,on=gardenAIActive(),report=on&&owner.report;
   const evidence=report?.evidence||[];
-  const show=evidence.length>=3 && evidence.every(e=>{
-    const f=state.fragments.find(f=>f.id===e.id&&!f.deletedAt);
-    if(!f)return false;
-    const ms=f.createdAt?.toMillis?.()??Date.parse(f.createdAt);
-    return ms===e.at && String(f.thought||f.text||"").includes(e.quote);
-  });
+  const notes=evidence.map(e=>state.fragments.find(f=>f.id===e.id));
+  const show=evidence.length>=3&&evidence.every((e,i)=>seasonSourceMatches(notes[i],e));
+  const linked=show&&state.threads.find(t=>notes.every(f=>f.threadIds?.includes(t.id)));
   const q=$("searchInput").value.trim().toLowerCase();
   const matches=show&&(!q||[report.title,report.change,...evidence.map(e=>e.quote)].some(t=>t.toLowerCase().includes(q))||
     (owner.results?.q===q&&owner.results.ids.some(id=>evidence.some(e=>e.id===id))));
@@ -4618,13 +4718,19 @@ function renderGardenSeason(){
     if(!show||(id==="seasonSearch"&&!matches)){
       if(box.childElementCount)box.replaceChildren();delete box.dataset.week;continue;
     }
-    if(box.dataset.week===owner.week)continue;
-    box.dataset.week=owner.week;
+    const signature=owner.week+"|"+(linked?.id||"");
+    if(box.dataset.week===signature)continue;
+    const expanded=box.querySelector("details")?.open;
+    box.dataset.week=signature;
     box.innerHTML='<details><summary><div><small>생각의 변천사 · 이번 주 AI 추천</small><strong>'+
       esc(report.title)+'</strong></div></summary><div class="season-inside"><p>'+esc(report.change)+'</p>'+
       '<div class="season-evidence">'+evidence.map(e=>'<button type="button" data-season-note="'+esc(e.id)+'"><span>'+
       esc(e.day)+' · 원문 보기 ↗</span><b>“'+esc(e.quote)+'”</b></button>').join("")+
-      '</div><div class="helper">한국시간 작성일 순 · 원문을 바탕으로 한 AI 해석입니다.</div></div></details>';
+      '</div><div class="helper">한국시간 작성일 순 · 원문을 바탕으로 한 AI 해석입니다.</div>'+
+      '<button type="button" class="btn primary block" data-season-link>원문 '+evidence.length+'개를 Thread로 연결하기</button>'+
+      (linked?'<button type="button" class="btn block" style="margin-top:8px" data-season-open="'+esc(linked.id)+'">연결한 Thread 보기</button>':'')+
+      '</div></details>';
+    if(expanded)box.querySelector("details").open=true;
   }
   $("gardenSeasonState").textContent=!on?"":owner.status==="loading"?"이번 주 기록을 살펴보고 있습니다.":
     show?"이번 주 추천을 라운지와 전체 검색에서 볼 수 있습니다.":owner.status==="empty"?
@@ -4632,6 +4738,12 @@ function renderGardenSeason(){
     "이번 주 추천을 불러오지 못했습니다. 일반 검색은 계속 사용할 수 있습니다.":"";
 }
 document.addEventListener("click",e=>{
+  if(e.target.closest("[data-season-link]"))return openSeasonLink();
+  const jump=e.target.closest("[data-season-open]");
+  if(jump&&gardenAIActive()){
+    if($("searchDialog").open)$("searchDialog").close();
+    setView("garden");return openThread(jump.dataset.seasonOpen,true);
+  }
   const note=e.target.closest("[data-season-note]");
   if(!note||!gardenAIActive())return;
   if($("searchDialog").open)$("searchDialog").close();
@@ -4644,7 +4756,7 @@ setInterval(()=>{if(gardenAIActive()&&!document.hidden&&gardenAI.week!==gardenWe
 function clearGardenResults(){
   $("gardenSemanticResults").replaceChildren();
   $("gardenSearchFeedback").textContent="";
-  $("gardenSearchGo").textContent="의미 검색";
+  $("gardenSearchGo").textContent="자연어 검색";
   $("gardenSearchGo").disabled=false;
   if(gardenAI){gardenAI.sequence++;gardenAI.request=""}
 }
@@ -4665,7 +4777,7 @@ async function submitGardenSearch(){
   if(!gardenAIActive(owner))return;
   const query=$("searchInput").value.trim(),q=query.toLowerCase();
   if(!q)return $("searchInput").focus();
-  if(query.length>500){$("gardenSearchFeedback").textContent="의미 검색은 500자 이내로 입력해 주세요.";return}
+  if(query.length>500){$("gardenSearchFeedback").textContent="자연어 검색은 500자 이내로 입력해 주세요.";return}
   if(owner.request===q)return;
   if(owner.results?.q===q)return renderGardenResults(owner.results);
   const seq=++owner.sequence;
@@ -4682,8 +4794,8 @@ async function submitGardenSearch(){
     $("gardenSearchFeedback").textContent="";
     renderGardenResults(owner.results);
   }catch{
-    if(current())$("gardenSearchFeedback").textContent="의미 검색을 완료하지 못했습니다. 일반 검색 결과를 표시합니다.";
-  }finally{if(current()){btn.disabled=false;btn.textContent="의미 검색";owner.request=""}}
+    if(current())$("gardenSearchFeedback").textContent="자연어 검색을 완료하지 못했습니다. 일반 검색 결과를 표시합니다.";
+  }finally{if(current()){btn.disabled=false;btn.textContent="자연어 검색";owner.request=""}}
 }
 $("gardenSearchGo").addEventListener("click",submitGardenSearch);
 $("searchInput").addEventListener("keydown",e=>{
@@ -6132,6 +6244,7 @@ function openThreadDialog(t=null){$("threadId").value=t?.id||"";$("threadTitleIn
 async function saveThread(){
   const title=$("threadTitleInput").value.trim();if(!title)return toast("Thread 이름을 적어주세요.");const old=state.threads.find(t=>t.id===$("threadId").value);
   const t={id:old?.id||uid(),title,question:$("threadQuestion").value.trim(),createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+  if(state.seasonLink&&!old)return saveSeasonThread(t,true);
   const pendingIds=!old?(state.pendingLinkFragmentIds?.length?state.pendingLinkFragmentIds.slice():(state.pendingLinkFragmentId?[state.pendingLinkFragmentId]:[])):[];
   state.pendingLinkFragmentId=null;state.pendingLinkFragmentIds=null;
   state.threads=old?state.threads.map(x=>x.id===t.id?t:x):[t,...state.threads];await persist("threads",t);
@@ -6221,6 +6334,11 @@ function openLinkDialogForFragments(ids){
   const clean=[...new Set((ids||[]).filter(id=>state.fragments.some(f=>f.id===id)))];if(!clean.length)return;state.pendingLinkFragmentIds=clean;state.pendingLinkFragmentId=clean[0];$("linkDialogTitle").textContent=`이 ${clean.length}개의 생각을 어느 Thread에 연결할까요?`;$("linkFragmentId").value=clean[0];$("linkThreadSearch").value="";const rec=$("linkThreadRecommend");if(rec){rec.classList.add("hidden");rec.innerHTML=""}renderLinkThreadList();$("linkDialog").showModal();
 }
 async function linkFragment(fid,tid){
+  if(state.seasonLink){
+    const thread=state.threads.find(t=>t.id===tid);
+    if(!thread)return toast("해당 Thread를 찾을 수 없습니다.");
+    return saveSeasonThread(thread,false);
+  }
   const ids=state.pendingLinkFragmentIds?.length?state.pendingLinkFragmentIds.slice():[fid],found=ids.map(id=>state.fragments.find(x=>x.id===id)).filter(Boolean);if(!found.length)return;for(const f of found){f.threadIds=[...new Set([...(f.threadIds||[]),tid])];f.updatedAt=new Date().toISOString();await persist("fragments",f);delete state.threadMatchCache[f.id]}await touchThreadActivity(tid);state.pendingLinkFragmentIds=null;state.pendingLinkFragmentId=null;$("linkDialog").close();renderAll();if(state.openThreadId)openThread(state.openThreadId);toast(found.length>1?`${found.length}개의 생각을 Thread에 연결했습니다. 🌱`:"Thread에 연결했습니다.");
 }
 function studioPathShapeLabel(shape){
@@ -6798,9 +6916,9 @@ $("editSourcePicker").addEventListener("close",()=>{
 $("sourceLinkSearch").addEventListener("input",renderSourceLinkList);
 $("sourceLinkNew").addEventListener("click",()=>{$("sourceLinkDialog").dataset.handoff="1";$("sourceLinkDialog").close();openSourceDialog()});
 $("sourceDialog").addEventListener("close",()=>{state.pendingSourceLinkFragmentId=null});
-$("threadDialog").addEventListener("close",()=>{state.pendingLinkFragmentId=null;state.pendingLinkFragmentIds=null});
+$("threadDialog").addEventListener("close",()=>{state.pendingLinkFragmentId=null;state.pendingLinkFragmentIds=null;state.seasonLink=null});
 $("sourceLinkDialog").addEventListener("close",()=>{if($("sourceLinkDialog").dataset.handoff==="1"){$("sourceLinkDialog").dataset.handoff="";return;}state.pendingSourceLinkFragmentId=null});
-$("linkDialog").addEventListener("close",()=>{if($("linkDialog").dataset.handoff==="1"){$("linkDialog").dataset.handoff="";return;}state.pendingLinkFragmentId=null;state.pendingLinkFragmentIds=null});
+$("linkDialog").addEventListener("close",()=>{if($("linkDialog").dataset.handoff==="1"){$("linkDialog").dataset.handoff="";return;}state.pendingLinkFragmentId=null;state.pendingLinkFragmentIds=null;state.seasonLink=null});
 $("unnamedStemsDialog").addEventListener("close",()=>{state.unnamedStemIds=[]});
 $("sourceSearch").addEventListener("input",renderLibrary);$("sourceFilter").addEventListener("change",renderLibrary);$("gardenSearch").addEventListener("input",()=>{state.gardenThreadLimit=8;renderGarden()});
 $("linkThreadSearch").addEventListener("input",renderLinkThreadList);
@@ -6810,7 +6928,7 @@ $("fragSource").addEventListener("change",()=>{state.fragLimit=5;renderFragments
 $("fragLens").addEventListener("change",()=>{state.fragLimit=5;renderFragments()});
 $("fragStarOnly").addEventListener("click",()=>{state.fragStarOnly=!state.fragStarOnly;const b=$("fragStarOnly");b.classList.toggle("on",state.fragStarOnly);b.setAttribute("aria-pressed",String(state.fragStarOnly));state.fragLimit=5;renderFragments()});
 
-$("linkNewThread").addEventListener("click",()=>{$("linkDialog").dataset.handoff="1";$("linkDialog").close();openThreadDialog()});
+$("linkNewThread").addEventListener("click",()=>{$("linkDialog").dataset.handoff="1";$("linkDialog").close();openThreadDialog();if(state.seasonLink)$("threadTitleInput").value=state.seasonLink.report.title});
 $("exportData").addEventListener("click",exportData);
 $("resetEverything").addEventListener("click",resetEverything);
 $("sheetTrash").addEventListener("click",()=>{closeMenu();renderTrash();$("trashDialog").showModal()});
@@ -6890,8 +7008,7 @@ $("betweenThoughtsToggle").addEventListener("click",async()=>{
   const next=!betweenThoughtsEnabled();
   try{
     await saveBetweenThoughtsSetting(next);
-    const bt=state.betweenThoughts;
-    bt.loading=false;bt.errorMessage="";bt.initialAttempted=false;bt.manualReady=false;bt.noPair=false;bt.lastAction="load";
+    resetBetweenSession();
     renderBetweenThoughtsSettings();renderBetweenThoughts();
     toast(next?"두 생각 사이를 켰습니다. 🌿":"두 생각 사이를 껐습니다. 자동 AI 호출도 멈춥니다.");
   }catch(e){console.warn(e);toast("두 생각 사이 설정을 저장하지 못했습니다.")}
