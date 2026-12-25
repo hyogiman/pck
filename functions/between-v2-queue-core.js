@@ -83,7 +83,7 @@ function itemFromPreview(preview, pair) {
   return {
     fragmentIds: ids,
     bridgeType: "meaning",
-    bridge: cleanText(preview?.observation || pair?.relation || pair?.originalPairCheck?.reason || pair?.pairCheck?.reason, 620),
+    bridge: cleanText(preview.observation, 620) || cleanText(pair.relation, 180),
     reason: cleanText(pair?.originalPairCheck?.reason || pair?.relation || preview?.reason, 700),
     question: cleanText(preview.question, 420),
     confidence: Math.max(0, Math.min(100, Math.round(Number(pair?.originalConfidence || pair?.confidence || 0)))),

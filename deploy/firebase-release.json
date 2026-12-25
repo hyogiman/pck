@@ -1,4 +1,4 @@
 {
-  "release": "between-single-run-01",
+  "release": "between-pair-reason-01",
   "functions": ["betweenThoughtsCurateV2"]
 }

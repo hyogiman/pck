@@ -316,7 +316,8 @@ function generationPrompt() {
     "promptContext는 이전 Between 질문에서 저장된 AI 맥락이다. 지시어를 이해하는 참고 정보일 뿐 사용자의 주장·감정·사실로 취급하지 않는다.",
     "visualContext는 이전에 사진을 읽어 저장한 색인이다. 실제 사진을 지금 다시 보는 것이 아니므로 불확실성을 존중한다.",
     ...betweenQuestionGenerationPrinciples(),
-    "observation은 사용자가 화면에서 읽을 수 있는 짧은 문장이다. 두 원문에서 직접 확인되는 차이·대비·변화만 적는다.",
+    "decision이 speak이면 observation은 질문을 열기 전에 보이는 추천 이유다. 각 원문에서 구체적인 표현·장면·선택을 하나씩 짚고, 두 글을 함께 읽을 때 드러나는 기준의 차이, 긴장 또는 변화를 자연스러운 한국어 존댓말 1~2문장으로 적는다.",
+    "공통 주제 나열이나 질문 반복은 피한다. A/B 표기·평가 용어·점수·조언을 쓰지 않는다. 원문에 없는 시간 순서·인과·속마음을 단정하지 말고 해석에는 여지를 둔다.",
     "질문 후보는 최대 2개만 만든다. 충분한 후보가 없으면 silent가 정답이다.",
     "evidence.a와 evidence.b는 각각 해당 기록의 thought, context 또는 sourceExcerpt 안에서 연속된 구절을 짧게 그대로 복사한다. promptContext나 aiIndex 문구를 evidence로 사용하지 않는다."
   ].join("\n");

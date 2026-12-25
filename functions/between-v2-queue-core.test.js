@@ -48,6 +48,15 @@ const item = itemFromPreview({
   originalPairCheck: { requiresBoth: true },
   scoutPairCheck: { requiresBoth: true }
 });
+assert.equal(item.bridge, "과거에는 기록하고 싶었고 지금은 틈이 없다.");
+assert.equal(normalizeActiveItem(item,validIds,excluded).bridge,item.bridge);
+const fallback=itemFromPreview({
+  ok:true, decision:"speak", question:"질문입니다.", observation:"   "
+}, {
+  fragmentIds:["a","b"],relation:"두 글에서 기준이 달라졌습니다.",
+  originalPairCheck:{reason:"internal review"}
+});
+assert.equal(fallback.bridge,"두 글에서 기준이 달라졌습니다.");
 assert.equal(item.engineVersion, 2);
 assert.equal(item.questionGateVersion, 4);
 assert.equal(item.betweenPairGateVersion, 1);
