@@ -1042,6 +1042,30 @@
       .web-card{gap:9px;padding:10px}
       .web-card img{width:54px;height:64px}
     }
+    #gardenSearchToggle[aria-checked="true"]{color:white;background:var(--accent)}
+    .garden-search-bar{display:flex;gap:8px;align-items:center}
+    .garden-search-bar input{min-width:0;flex:1;line-height:1.4;min-height:46px;font-size:16px}
+    .garden-search-bar .btn{min-height:46px;flex:none;white-space:nowrap}
+    #gardenSearchHelp,#gardenSearchFeedback{margin:8px 1px 0;line-height:1.5}
+    #gardenSearchGo[hidden],#gardenSearchHelp[hidden],.season-box:empty,#gardenSearchFeedback:empty{display:none}
+    .season-box{margin:16px 0}
+    .season-box details{border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--card-shadow);overflow:hidden}
+    .season-box summary{padding:16px;cursor:pointer;display:flex;align-items:center;gap:12px;background:var(--accent3);list-style:none}
+    .season-box summary::-webkit-details-marker{display:none}
+    .season-box summary:after{content:"＋";margin-left:auto;color:var(--accent);font-size:1.25rem}
+    .season-box details[open] summary:after{content:"−"}
+    .season-box summary small{display:block;color:var(--accent);font-size:.75rem;font-weight:700;line-height:1.45;margin-bottom:5px}
+    .season-box summary strong{font:700 1.06rem/1.5 var(--serif);overflow-wrap:anywhere}
+    .season-inside{padding:15px 16px 10px}
+    .season-inside p{font-size:.91rem;line-height:1.7;margin:0 0 13px;white-space:pre-line}
+    .season-evidence{border-left:2px solid var(--accent2);margin:0 4px 7px;padding:0 0 0 14px}
+    .season-evidence button{position:relative;display:block;width:100%;border:0;text-align:left;padding:4px 0 11px;background:none;cursor:pointer;color:var(--text)}
+    .season-evidence button:before{content:"";position:absolute;background:var(--accent);top:10px;left:-19px;width:8px;height:8px;border-radius:50%}
+    .season-evidence span{display:block;color:var(--accent);font-size:.76rem;font-weight:650;margin-bottom:5px}
+    .season-evidence b{font:600 .94rem/1.6 var(--serif);overflow-wrap:anywhere}
+    .season-inside .helper{margin-bottom:5px}
+    #gardenSemanticResults .search-item{border-left:3px solid var(--accent)}
+    @media(max-width:420px){.garden-search-bar .btn{padding:8px 11px;font-size:.82rem}}
   </style>
 </head>
 <body>
@@ -1081,6 +1105,7 @@
       </div>
       <div id="weeklyGardenReport"></div>
     </div>
+    <div id="seasonHome" class="season-box"></div>
 
     <div class="section home-lounge-feature">
       <div class="section-head home-simple-head">
@@ -1413,7 +1438,14 @@
 <dialog id="searchDialog">
   <div class="modal">
     <div class="modal-head"><div><div class="eyebrow">SEARCH</div><h2>전체 검색</h2></div><button class="close-btn" data-close="searchDialog" type="button">✕</button></div>
-    <div class="field"><input class="input" id="searchInput" placeholder="생각·문장·책·영상·Thread·프로젝트 모두 검색" autocomplete="off" /></div>
+    <div class="field garden-search-bar">
+      <input class="input" id="searchInput" aria-label="검색어" placeholder="생각·문장·책·영상·Thread·프로젝트 모두 검색" enterkeyhint="search" autocomplete="off" />
+      <button type="button" id="gardenSearchGo" class="btn primary" hidden>의미 검색</button>
+    </div>
+    <div class="helper" hidden id="gardenSearchHelp">입력하면 일반 검색이 됩니다. 의미 검색 버튼이나 엔터를 누르면 표현이 다른 글도 찾아봅니다.</div>
+    <div class="helper" role="status" id="gardenSearchFeedback"></div>
+    <div id="seasonSearch" class="season-box"></div>
+    <div id="gardenSemanticResults"></div>
     <div id="searchResults"></div>
   </div>
 </dialog>
@@ -1672,6 +1704,18 @@
     </details>
 
     <div class="settings-group-label">생각 확장</div>
+    <details class="setting-section" id="gardenSearchSection">
+      <summary><span>🔎 자연어 검색 · 생각의 변천사</span><span class="setting-state" id="gardenSearchState">꺼짐</span></summary>
+      <div class="setting-body">
+        <div class="setting-feature-row">
+          <div><span class="setting-feature-title">AI 검색과 주간 추천 함께 사용</span><div class="setting-feature-copy">문장으로 관련 글을 찾고, 관점이 달라진 기록을 주 1회 추천받습니다.</div></div>
+          <button type="button" class="btn setting-toggle" role="switch" aria-label="자연어 검색과 생각의 변천사" aria-checked="false" id="gardenSearchToggle" disabled>켜기</button>
+        </div>
+        <div class="helper" id="gardenSearchHint" style="margin-top:9px"></div>
+        <div class="helper" id="gardenSeasonState" role="status"></div>
+        <div class="helper" style="margin-top:9px">의미 검색 시 검색어를, 주간 추천 시 선정한 글 일부를 OpenAI로 보냅니다. 사용량에 따라 API 비용이 발생합니다.</div>
+      </div>
+    </details>
     <details class="setting-section">
       <summary><span>🌸 Blooming Question</span><span class="setting-state" id="sparkSettingState"></span></summary>
       <div class="setting-body">
@@ -2400,7 +2444,9 @@ function renderStudioUsage(data){
     <span>추정 비용</span><span class="value">약 ${formatUsdEstimate(pathCost)}</span>
 
 ${data?.linking ? '<span class="ai-usage-section-title">🌱 줄기와 관련 생각 · GPT-6.2 Sol</span><span>원문 비교</span><span class="value">'+Number(data.linking.calls||0)+'회</span><span>추정 비용</span><span class="value">약 '+formatUsdEstimate(data.linking.estimatedCostUsd)+'</span>' : ''}
+${data?.gardenSearch ? '<span class="ai-usage-section-title">생각의 변천사 · GPT-6.2 Sol</span><span>주간 분석</span><span class="value">'+Number(data.gardenSearch.reports||0)+'회</span><span>추정 비용</span><span class="value">약 '+formatUsdEstimate(data.gardenSearch.seasonUsd||0)+'</span>' : ''}
     <span class="ai-usage-section-title">🧠 의미 검색 · text-embedding-3-small</span>
+${data?.gardenSearch ? '<span>자연어 검색</span><span class="value">'+Number(data.gardenSearch.queryTokens||0).toLocaleString("ko-KR")+' tokens · '+Number(data.gardenSearch.queries||0)+'건</span>' : ''}
     <span>생각 벡터</span><span class="value">${fragmentTokens.toLocaleString("ko-KR")} tokens${fragmentCount?` · ${fragmentCount}건`:""}</span>
     <span>Studio 재료 검색</span><span class="value">${materialTokens.toLocaleString("ko-KR")} tokens${materialCount?` · ${materialCount}건`:""}</span>
     <span>임베딩 합계</span><span class="value">${embeddingTokens.toLocaleString("ko-KR")} tokens</span>
@@ -3108,8 +3154,9 @@ function attachRealtime(){
       err=>{ console.warn("실시간 동기화 오류("+key+")",err); }
     )
   );
+  watchGardenAI();
 }
-function detachRealtime(){ realtimeUnsub.forEach(u=>{try{u&&u()}catch(e){}}); realtimeUnsub=[]; }
+function detachRealtime(){resetGardenAI(); realtimeUnsub.forEach(u=>{try{u&&u()}catch(e){}}); realtimeUnsub=[]; }
 async function firebaseLoad(){
   const {api,db,uid}=state.firebase;
   for(const key of ["sources","fragments","threads","projects"]){
@@ -4068,6 +4115,7 @@ function addWeeklyGardenThemeThought(){
 }
 
 function renderHome(){
+  renderGardenSeason();
   $("homeFragmentCount").textContent=state.fragments.length;
   $("homeThreadCount").textContent=state.threads.length;
   $("homeProjectCount").textContent=state.projects.length;
@@ -4447,9 +4495,206 @@ async function loadThreadSuggestions(tid){
     sec.classList.add("hidden");box.innerHTML="";
   }
 }
+// One account switch for semantic retrieval + the automatic weekly comparison.
+let gardenAI=null;
+function gardenAIActive(owner=gardenAI){
+  return !!(owner && owner===gardenAI && owner.uid===state.firebase.uid &&
+    state.firebase.connected && !state.firebase.user?.isAnonymous && owner.on);
+}
+function resetGardenAI(){
+  const previous=gardenAI;
+  gardenAI=null;
+  clearTimeout(previous?.timer);
+  if($("searchDialog").open)$("searchDialog").close();
+  $("searchInput").value="";
+  $("searchResults").textContent="";
+  renderGardenControl();
+}
+function syncGardenAI(owner,on){
+  if(owner!==gardenAI)return;
+  if(owner.on!==on){
+    owner.on=on;owner.sequence++;owner.generation++;owner.results=null;owner.request="";
+    owner.week="";owner.report=null;owner.status="";
+    clearTimeout(owner.timer);
+    if($("searchDialog").open)runSearch();
+  }
+  renderGardenControl();
+  if(on)checkGardenSeason();
+}
+function watchGardenAI(){
+  const {api,db,uid,user}=state.firebase;
+  if(!uid||!user||user.isAnonymous)return;
+  const ref=api.doc(db,"users",uid,"settings","private");
+  const owner=gardenAI={uid,ref,on:false,ready:false,sequence:0,generation:0};
+  realtimeUnsub.push(api.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+    if(owner!==gardenAI)return;
+    const on=snap.data()?.gardenSearchEnabled===true;
+    if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites){
+      if(!on)syncGardenAI(owner,false);
+      return;
+    }
+    owner.ready=true;owner.confirmed=on;syncGardenAI(owner,on);
+  },()=>{
+    if(owner===gardenAI){owner.ready=false;syncGardenAI(owner,false)}
+  }));
+  renderGardenControl();
+}
+function renderGardenControl(){
+  const owner=gardenAI,on=gardenAIActive(),btn=$("gardenSearchToggle");
+  btn.setAttribute("aria-checked",String(on));
+  btn.disabled=!owner?.ready||!!owner?.saving;
+  btn.textContent=owner?.saving?"저장 중…":on?"끄기":"켜기";
+  $("gardenSearchState").textContent=on?"켜짐 · 주 1회":"꺼짐";
+  $("gardenSearchHint").textContent=!owner?"Google 로그인 후 사용할 수 있습니다.":!owner.ready?
+    "계정 설정 확인 전에는 일반 검색만 사용합니다.":on?
+    "한국시간 월요일부터 일요일까지 앱을 처음 열 때 한 번 확인합니다. 근거가 부족한 주에는 추천을 건너뜁니다.":
+    "일반 검색만 사용합니다. 자연어 검색과 주간 추천은 모두 멈춥니다.";
+  $("gardenSearchGo").hidden=!on;
+  $("gardenSearchHelp").hidden=!on;
+  $("searchInput").placeholder=on?"예) 마음이 편안해졌던 순간":"생각·문장·책·영상·Thread·프로젝트 모두 검색";
+  if(!on)clearGardenResults();
+  renderGardenSeason();
+}
+$("gardenSearchToggle").addEventListener("click",async()=>{
+  const owner=gardenAI;if(!owner?.ready||owner.saving)return;
+  const next=!owner.on;
+  if(!navigator.onLine)return toast("인터넷에 연결한 후 변경해 주세요.");
+  owner.saving=true;
+  if(!next)syncGardenAI(owner,false);
+  renderGardenControl();
+  try{
+    const api=state.firebase.api;
+    await api.setDoc(owner.ref,{gardenSearchEnabled:next,updatedAtServer:api.serverTimestamp()},{merge:true});
+    if(owner!==gardenAI||!owner.ready)return;
+    owner.confirmed=next;syncGardenAI(owner,next);
+    toast(next?"자연어 검색과 주 1회 추천을 켰습니다.":"일반 검색만 사용합니다.");
+  }catch{
+    if(owner!==gardenAI)return;
+    syncGardenAI(owner,owner.ready&&owner.confirmed===true);
+    toast("저장에 실패했습니다. 기존 설정을 유지합니다.");
+  }finally{owner.saving=false;if(owner===gardenAI)renderGardenControl()}
+});
+function gardenWeek(now=Date.now()){
+  const local=new Date(now+9*3600000);
+  local.setUTCDate(local.getUTCDate()-(local.getUTCDay()+6)%7);
+  return local.toISOString().slice(0,10);
+}
+async function checkGardenSeason(retry=0){
+  const owner=gardenAI;
+  if(!gardenAIActive(owner)||document.hidden||!navigator.onLine)return;
+  const week=gardenWeek(),version=owner.generation;
+  if(!retry&&owner.week===week)return;
+  clearTimeout(owner.timer);
+  owner.week=week;owner.status="loading";owner.report=null;
+  renderGardenSeason();
+  const current=()=>gardenAIActive(owner)&&version===owner.generation&&owner.week===week;
+  try{
+    const res=await callFn("findRelatedFragments",{action:"gardenSeason"});
+    if(!current())return;
+    if(res?.disabled){syncGardenAI(owner,false);return}
+    if(res?.status==="running"&&retry<2){
+      owner.timer=setTimeout(()=>{if(current())checkGardenSeason(retry+1)},retry?24000:12000);
+      return;
+    }
+    owner.status=res?.status||"failed";
+    owner.report=res?.status==="ready"?res.report:null;
+  }catch{if(current())owner.status="failed"}
+  if(current())renderGardenSeason();
+}
+function renderGardenSeason(){
+  const owner=gardenAI,on=gardenAIActive(),report=on&&owner.report;
+  const evidence=report?.evidence||[];
+  const show=evidence.length>=3 && evidence.every(e=>{
+    const f=state.fragments.find(f=>f.id===e.id&&!f.deletedAt);
+    if(!f)return false;
+    const ms=f.createdAt?.toMillis?.()??Date.parse(f.createdAt);
+    return ms===e.at && String(f.thought||f.text||"").includes(e.quote);
+  });
+  const q=$("searchInput").value.trim().toLowerCase();
+  const matches=show&&(!q||[report.title,report.change,...evidence.map(e=>e.quote)].some(t=>t.toLowerCase().includes(q))||
+    (owner.results?.q===q&&owner.results.ids.some(id=>evidence.some(e=>e.id===id))));
+  for(const id of ["seasonHome","seasonSearch"]){
+    const box=$(id);
+    if(!show||(id==="seasonSearch"&&!matches)){
+      if(box.childElementCount)box.replaceChildren();delete box.dataset.week;continue;
+    }
+    if(box.dataset.week===owner.week)continue;
+    box.dataset.week=owner.week;
+    box.innerHTML='<details><summary><div><small>생각의 변천사 · 이번 주 AI 추천</small><strong>'+
+      esc(report.title)+'</strong></div></summary><div class="season-inside"><p>'+esc(report.change)+'</p>'+
+      '<div class="season-evidence">'+evidence.map(e=>'<button type="button" data-season-note="'+esc(e.id)+'"><span>'+
+      esc(e.day)+' · 원문 보기 ↗</span><b>“'+esc(e.quote)+'”</b></button>').join("")+
+      '</div><div class="helper">한국시간 작성일 순 · 원문을 바탕으로 한 AI 해석입니다.</div></div></details>';
+  }
+  $("gardenSeasonState").textContent=!on?"":owner.status==="loading"?"이번 주 기록을 살펴보고 있습니다.":
+    show?"이번 주 추천을 라운지와 전체 검색에서 볼 수 있습니다.":owner.status==="empty"?
+    "이번 주는 변화의 근거가 충분하지 않아 추천을 쉬어갑니다.":owner.status==="failed"?
+    "이번 주 추천을 불러오지 못했습니다. 일반 검색은 계속 사용할 수 있습니다.":"";
+}
+document.addEventListener("click",e=>{
+  const note=e.target.closest("[data-season-note]");
+  if(!note||!gardenAIActive())return;
+  if($("searchDialog").open)$("searchDialog").close();
+  openEditFragment(note.dataset.seasonNote,true);
+});
+for(const event of ["online","pageshow","focus"])window.addEventListener(event,()=>checkGardenSeason());
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkGardenSeason()});
+setInterval(()=>{if(gardenAIActive()&&!document.hidden&&gardenAI.week!==gardenWeek())checkGardenSeason()},60000);
+
+function clearGardenResults(){
+  $("gardenSemanticResults").replaceChildren();
+  $("gardenSearchFeedback").textContent="";
+  $("gardenSearchGo").textContent="의미 검색";
+  $("gardenSearchGo").disabled=false;
+  if(gardenAI){gardenAI.sequence++;gardenAI.request=""}
+}
+function renderGardenResults(result){
+  const ids=new Set(result.ids);
+  const direct=new Set([...$("searchResults").querySelectorAll("[data-search-fragment]")].map(b=>b.dataset.searchFragment));
+  const items=[...ids].map(id=>state.fragments.find(f=>f.id===id&&!f.deletedAt)).filter(f=>f&&!direct.has(f.id));
+  $("gardenSemanticResults").innerHTML=items.length?searchGroup("의미로 찾은 생각 "+items.length,
+    items.map(f=>'<button type="button" class="search-item" data-search-fragment="'+esc(f.id)+'"><b>'+
+      esc((f.thought||f.text||f.externalText||"사진 기록").slice(0,140))+'</b><small>'+
+      esc(fmt((f.date||f.createdAt||"").slice(0,10)))+'</small></button>').join("")):"";
+  if(items.length&&!$("searchResults").querySelector(".search-group"))$("searchResults").replaceChildren();
+  $("gardenSearchFeedback").textContent=items.length?"":direct.size?"일반 검색 외에 추가로 찾은 생각이 없습니다.":"의미가 가까운 생각을 찾지 못했습니다.";
+  renderGardenSeason();
+}
+async function submitGardenSearch(){
+  const owner=gardenAI;
+  if(!gardenAIActive(owner))return;
+  const query=$("searchInput").value.trim(),q=query.toLowerCase();
+  if(!q)return $("searchInput").focus();
+  if(query.length>500){$("gardenSearchFeedback").textContent="의미 검색은 500자 이내로 입력해 주세요.";return}
+  if(owner.request===q)return;
+  if(owner.results?.q===q)return renderGardenResults(owner.results);
+  const seq=++owner.sequence;
+  owner.request=q;
+  const current=()=>gardenAIActive(owner)&&seq===owner.sequence&&$("searchDialog").open;
+  const btn=$("gardenSearchGo");
+  btn.disabled=true;btn.textContent="찾는 중…";
+  $("gardenSearchFeedback").textContent="저장한 생각에서 의미가 가까운 글을 찾고 있습니다.";
+  try{
+    const data=await callFn("findRelatedFragments",{action:"gardenSearch",query});
+    if(!current())return;
+    if(data?.disabled){syncGardenAI(owner,false);return}
+    owner.results={q,ids:(data?.items||[]).map(x=>x.id)};
+    $("gardenSearchFeedback").textContent="";
+    renderGardenResults(owner.results);
+  }catch{
+    if(current())$("gardenSearchFeedback").textContent="의미 검색을 완료하지 못했습니다. 일반 검색 결과를 표시합니다.";
+  }finally{if(current()){btn.disabled=false;btn.textContent="의미 검색";owner.request=""}}
+}
+$("gardenSearchGo").addEventListener("click",submitGardenSearch);
+$("searchInput").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.isComposing&&gardenAIActive()){e.preventDefault();submitGardenSearch()}
+});
+$("searchDialog").addEventListener("close",clearGardenResults);
+
 function searchGroup(title,items){return `<div class="search-group"><div class="search-group-title">${esc(title)}</div>${items}</div>`}
-function openSearch(){$("searchInput").value="";$("searchResults").innerHTML=`<div class="helper" style="padding:10px 2px;color:var(--muted)">생각·문장·책·영상·Thread·프로젝트를 한 번에 찾습니다.</div>`;$("searchDialog").showModal();setTimeout(()=>$("searchInput").focus(),60)}
+function openSearch(){$("searchInput").value="";clearGardenResults();renderGardenControl();$("searchResults").innerHTML=`<div class="helper" style="padding:10px 2px;color:var(--muted)">생각·문장·책·영상·Thread·프로젝트를 한 번에 찾습니다.</div>`;$("searchDialog").showModal();setTimeout(()=>$("searchInput").focus(),60)}
 function runSearch(){
+  clearGardenResults();renderGardenSeason();
   const q=$("searchInput").value.trim().toLowerCase(),box=$("searchResults");
   if(!q){box.innerHTML=`<div class="helper" style="padding:10px 2px;color:var(--muted)">검색어를 입력하세요.</div>`;return}
   const has=v=>(v||"").toLowerCase().includes(q);
@@ -4457,7 +4702,7 @@ function runSearch(){
   const srcs=state.sources.filter(s=>has(s.title)||has(s.creator)||has(s.platform));
   const ths=state.threads.filter(t=>has(t.title)||has(t.question));
   const prjs=state.projects.filter(p=>has(p.title));
-  if(!(frags.length+srcs.length+ths.length+prjs.length)){box.innerHTML=empty("🔍","결과가 없어요.","다른 검색어로 시도해보세요.");return}
+  if(!(frags.length+srcs.length+ths.length+prjs.length)){box.innerHTML=empty("🔍",gardenAIActive()?"일치하는 단어가 없어요.":"결과가 없어요.","다른 검색어로 시도해보세요.");return}
   let html="";
   if(frags.length)html+=searchGroup(`💭 생각 ${frags.length}`,frags.slice(0,25).map(f=>`<button class="search-item" data-search-fragment="${f.id}" type="button"><b>${esc((f.thought||f.text||f.externalText||"").slice(0,90))||"(내용 없음)"}</b><small>${esc(fmt((f.date||f.createdAt||"").slice(0,10)))}${f.locator?" · "+esc(f.locator):""}</small></button>`).join(""));
   if(srcs.length)html+=searchGroup(`📚 서재 ${srcs.length}`,srcs.map(s=>`<button class="search-item" data-search-source="${s.id}" type="button"><b>${esc(s.title)}</b><small>${esc([s.creator,s.platform].filter(Boolean).join(" · "))}</small></button>`).join(""));
@@ -4521,7 +4766,7 @@ function updateThoughtTopics(f){
   box.textContent=tags.length?"AI 주제  "+tags.join("  "):"";
   box.hidden=!tags.length;
 }
-function openEditFragment(fid){
+function openEditFragment(fid,fromSearch=false){
   const f=state.fragments.find(x=>x.id===fid);if(!f)return;
   $("editFragmentId").value=f.id;
   updateThoughtTopics(f);
@@ -4541,7 +4786,7 @@ function openEditFragment(fid){
   // 렌즈 칩 (저장 버튼과 함께 확정)
   state.editLens=effectiveLens(f);
   renderEditLens();
-  renderRelatedThoughts(f);
+  if(fromSearch)$("relatedThoughts").innerHTML=relatedThoughtsHTML(relatedThoughts(f));else renderRelatedThoughts(f);
   $("editFragmentDialog").showModal();setTimeout(growAll,0);
 }
 function openFragmentList(title,list){
@@ -6306,7 +6551,7 @@ async function resetEverything(){
   localStorage.removeItem(BLOOMING_CUSTOM_KEY);localStorage.removeItem(BLOOMING_HISTORY_KEY);localStorage.removeItem("tg_spark");localStorage.removeItem(BLOOMING_INTERVIEW_STATE_KEY);
   if(state.firebase.connected&&state.firebase.uid){
     const {api,db,uid}=state.firebase;
-    await api.setDoc(api.doc(db,"users",uid,"settings","private"),{customBloomingQuestions:[],bloomingInterviewState:normalizeBloomingInterviewState(null),bloomingQuestionState:{},bloomingQuestionHistory:{},updatedAtServer:api.serverTimestamp()},{merge:true});
+    await api.setDoc(api.doc(db,"users",uid,"settings","private"),{gardenSearchEnabled:false,customBloomingQuestions:[],bloomingInterviewState:normalizeBloomingInterviewState(null),bloomingQuestionState:{},bloomingQuestionHistory:{},updatedAtServer:api.serverTimestamp()},{merge:true});
     state.bloomingCloudDay=null;
   }
   renderAll();setView("capture");$("settingsDialog").close();toast("모든 데이터를 초기화했습니다.");
@@ -6377,7 +6622,7 @@ document.addEventListener("click",async e=>{
   const c=e.target.closest("[data-close]");if(c)return $(c.dataset.close).close();
   const m=e.target.closest("[data-mode]");if(m)return setCaptureMode(m.dataset.mode);
   const os=e.target.closest("[data-open-source]");if(os)return openSource(os.dataset.openSource);
-  const sf=e.target.closest("[data-search-fragment]");if(sf){$("searchDialog").close();return openEditFragment(sf.dataset.searchFragment)}
+  const sf=e.target.closest("[data-search-fragment]");if(sf){$("searchDialog").close();return openEditFragment(sf.dataset.searchFragment,true)}
   const sso=e.target.closest("[data-search-source]");if(sso){$("searchDialog").close();setView("library");return openSource(sso.dataset.searchSource)}
   const sth=e.target.closest("[data-search-thread]");if(sth){$("searchDialog").close();setView("garden");return openThread(sth.dataset.searchThread)}
   const spr=e.target.closest("[data-search-project]");if(spr){$("searchDialog").close();setView("studio");return openProject(spr.dataset.searchProject)}
@@ -6507,6 +6752,7 @@ $("googleAccountBtn").addEventListener("click",beginGoogleAuth);
 $("accountDialogGoogleBtn").addEventListener("click",beginGoogleAuth);
 $("signOutBtn").addEventListener("click",signOutGarden);
 $("sheetSettings").addEventListener("click",()=>{
+  renderGardenControl();
   closeMenu();renderApiSettings();renderAccountStatus();renderSparkSettings();renderAiSettings();renderBetweenThoughtsSettings();renderBloomingInterviewSettings();renderBetweenThoughtContextBackfillTool();
   if($("studioUsageGrid"))$("studioUsageGrid").innerHTML='<span>사용량</span><span class="value">메뉴를 열면 불러옵니다.</span>';
   if(state.officialCost.openai)renderOpenAiOfficialUsage(state.officialCost.openai);
