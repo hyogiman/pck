@@ -251,10 +251,15 @@ async function readExistingReady(uid, ready) {
   return ready;
 }
 
-async function beginPreparation(uid) {
+// Invitations, paid attempts and actual impressions are separate limits.
+// A failed/rejected attempt cannot turn into a background retry.
+function recentTimes(values, now) {
+  return (Array.isArray(values)?values:[]).filter(t=>ms(t)>now-7*86400000);
+}
+async function beginPreparation(uid, data) {
   const ref = artifactRef(uid);
-  const now = Date.now();
   return db.runTransaction(async (tx) => {
+    const now = Date.now();
     const snap = await tx.get(ref);
     const state = snap.exists ? (snap.data() || {}) : {};
     const settings=await tx.get(db.collection("users").doc(uid).collection("settings").doc("private"));
@@ -268,8 +273,24 @@ async function beginPreparation(uid) {
     }
     if (ms(state.nextPrepareAfter) > now) return { action: "waiting", nextAt: state.nextPrepareAfter, history };
     if (ms(state.prepareLockUntil) > now) return { action: "preparing", nextAt: state.prepareLockUntil, history };
+    const attempts=recentTimes(state.generationStarts,now);
+    if(attempts.length>=inbox.MAX_WEEK)return {action:"waiting"};
+    if(data.action==="offer"){
+      const invites=recentTimes(state.invitationTimes,now);
+      if(invites.length>=inbox.MAX_WEEK||ms(state.nextInvitationAt)>now)return {action:"waiting"};
+      const invitationId=randomId(),expiresAt=iso(now+10*60000);
+      // Only reserve an invitation. No model, source selection or inbox write.
+      tx.set(ref,{invitationId,invitationExpiresAt:expiresAt,invitationTimes:[iso(now),...invites],
+        nextInvitationAt:iso(now+60*3600000)},{merge:true});
+      return {action:"invited",invitationId,expiresAt};
+    }
+    if(data.action!=="start"||!state.invitationId||data.invitationId!==state.invitationId||
+       ms(state.invitationExpiresAt)<=now)return {action:"waiting"};
     const token = randomId();
     tx.set(ref, {
+      invitationId:"",
+      invitationExpiresAt:"",
+      generationStarts:[iso(now),...attempts],
       schemaVersion: ARTIFACT_SCHEMA_VERSION,
       prepareLockToken: token,
       prepareLockUntil: iso(now + PREPARE_LOCK_MS),
@@ -448,16 +469,25 @@ const bloomingInterviewPrepareV2 = onCall({
   maxInstances: 5
 }, async (request) => {
   const uid = requireUid(request);
-  const gate = await beginPreparation(uid);
+  const data=request.data||{};
+  // Cached clients used to prepare on idle with an empty payload. Fail closed.
+  if(!["offer","start"].includes(data.action))return {ok:true,status:"waiting"};
+  const gate = await beginPreparation(uid,data);
+  if(gate.action==="invited")return {ok:true,status:"invited",invitationId:gate.invitationId,expiresAt:gate.expiresAt};
 
   if (gate.action === "ready") {
     const valid = await readExistingReady(uid, gate.ready);
     if (valid) return { ok: true, version: AI_V2_VERSION, status: "ready", ready: valid };
-    await artifactRef(uid).set({ ready: null, nextPrepareAfter: "", updatedAtServer: FieldValue.serverTimestamp() }, { merge: true });
+    const ref=artifactRef(uid);
+    await db.runTransaction(async tx=>{
+      const current=(await tx.get(ref)).data()?.ready;
+      if(current?.id===gate.ready.id&&!activeClaim(current,Date.now()))
+        tx.set(ref,{ready:null,updatedAtServer:FieldValue.serverTimestamp()},{merge:true});
+    });
     return { ok: true, version: AI_V2_VERSION, status: "stale-cleared" };
   }
   if (gate.action === "claimed") return { ok: true, version: AI_V2_VERSION, status: "claimed", claimExpiresAt: gate.ready?.claimExpiresAt || "" };
-  if (gate.action === "waiting" || gate.action === "preparing") return { ok: true, version: AI_V2_VERSION, status: gate.action, nextAt: gate.nextAt || "" };
+  if (gate.action !== "prepare" || data.action !== "start") return { ok: true, version: AI_V2_VERSION, status: gate.action, nextAt: gate.nextAt || "" };
 
   try {
     const result = await prepareNewQuestion(uid, gate.token, gate.history);
@@ -472,6 +502,7 @@ const bloomingInterviewPrepareV2 = onCall({
 
 const bloomingInterviewClaimV2 = onCall({ region: "us-central1", timeoutSeconds: 15, memory: "256MiB" }, async (request) => {
   const uid = requireUid(request);
+  if(request.data?.foreground!==true)return {ok:true,status:"waiting"};
   const artifactId = safeId(request.data?.artifactId, "Blooming");
   const ref = artifactRef(uid);
   const now = Date.now();
@@ -497,6 +528,7 @@ const bloomingInterviewClaimV2 = onCall({ region: "us-central1", timeoutSeconds:
 const bloomingInterviewMarkShownV2 = onCall({ region: "us-central1", timeoutSeconds: 15, memory: "256MiB" }, async (request) => {
   const uid = requireUid(request);
   if(request.data?.action)return inbox.manage(db,uid,artifactRef(uid),request.data);
+  if(request.data?.viewed!==true)return {ok:true,status:"unconfirmed"};
   const artifactId = safeId(request.data?.artifactId, "Blooming");
   const claimToken = safeId(request.data?.claimToken, "예약");
   const ref = artifactRef(uid);
@@ -509,6 +541,9 @@ const bloomingInterviewMarkShownV2 = onCall({ region: "us-central1", timeoutSeco
     if(history.some(h=>h.artifactId===artifactId))return {ok:true,status:"already-shown"};
     if(!ready||ready.id!==artifactId||ready.claimToken!==claimToken||!activeClaim(ready,now)||readyExpired(ready,now))return {ok:true,status:"missing"};
     if(inbox.availableAt(history,now))return {ok:true,status:"waiting"};
+    const source=await tx.get(fragmentRef(uid,ready.sourceFragmentId));
+    if(!source.exists||source.data()?.deletedAt||source.data()?.deleted_at||sha256(fragmentText(source.data()))!==ready.sourceHash)
+      return {ok:true,status:"missing"};
     history.unshift(inbox.remember(ready,now));
     tx.set(ref, {
       ready: null,

@@ -1,4 +1,4 @@
 {
-  "release": "blooming-question-high-01",
-  "functions": ["bloomingInterviewPrepareV2"]
+  "release": "blooming-visible-only-01",
+  "functions": ["bloomingInterviewPrepareV2","bloomingInterviewClaimV2","bloomingInterviewMarkShownV2"]
 }
