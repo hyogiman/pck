@@ -1,4 +1,6 @@
 "use strict";
+const inbox = require("./blooming-inbox");
+const depth = require("./blooming-depth");
 const { excerpt } = require("./thought-text");
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
@@ -12,7 +14,6 @@ const {
   MODEL_ROUTES,
   questionGenerationPrinciples,
   questionResultSchema,
-  selectBestQuestion,
   cleanText
 } = require("./ai-v2-core");
 
@@ -26,9 +27,8 @@ const MAX_SOURCE_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 const READY_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const CLAIM_TTL_MS = 10 * 60 * 1000;
 const PREPARE_LOCK_MS = 3 * 60 * 1000;
-const NO_RESULT_RETRY_MS = 6 * 60 * 60 * 1000;
-const ERROR_RETRY_MS = 60 * 60 * 1000;
-const MAX_SHOWN_PER_7_DAYS = 3;
+const NO_RESULT_RETRY_MS = 24 * 60 * 60 * 1000;
+const ERROR_RETRY_MS = 12 * 60 * 60 * 1000;
 const RECENT_SOURCE_BLOCK_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_FRAGMENT_SCAN = 180;
 const MAX_SCOUT_CANDIDATES = 12;
@@ -43,7 +43,7 @@ function randomId() { return crypto.randomUUID(); }
 function sha256(value) { return crypto.createHash("sha256").update(String(value || ""), "utf8").digest("hex"); }
 function requireUid(request) {
   const uid = String(request?.auth?.uid || "").trim();
-  if (!uid) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  if (!uid || request.auth?.token?.firebase?.sign_in_provider==="anonymous") throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
   return uid;
 }
 function safeId(raw, label = "문서") {
@@ -76,7 +76,7 @@ function normalizeHistory(raw) {
     .slice(0, 40);
 }
 function recentShown(history, now = Date.now()) {
-  return normalizeHistory(history).filter((x) => now - ms(x.shownAt) <= 7 * 24 * 60 * 60 * 1000);
+  return inbox.recent(normalizeHistory(history),now);
 }
 function sourceBlocked(history, fragmentId, now = Date.now()) {
   return normalizeHistory(history).some((x) => x.sourceFragmentId === fragmentId && now - ms(x.shownAt) <= RECENT_SOURCE_BLOCK_MS);
@@ -161,10 +161,13 @@ function normalizeUsage(response) {
     totalTokens: Number(usage.total_tokens || 0)
   };
 }
-async function callStructuredOpenAI({ model, reasoningEffort, systemPrompt, userPayload, schema, schemaName, maxOutputTokens = 2200 }) {
+async function callStructuredOpenAI({ model, reasoningEffort, systemPrompt, userPayload, schema, schemaName, deadline, maxOutputTokens = 2200 }) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new HttpsError("failed-precondition", "AI 연결 설정을 확인해주세요.");
+  const remaining=deadline-Date.now();
+  if(remaining<3500)throw new Error("interview-budget");
   const response = await fetch("https://api.openai.com/v1/responses", {
+    signal:AbortSignal.timeout(remaining),
     method: "POST",
     headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -220,6 +223,7 @@ function scoutPrompt() {
     "나쁜 후보: 단순 사실 기록, 이미 이유와 결론이 충분히 닫힌 글, AI가 심리 추정을 많이 해야만 질문이 생기는 글, 자극적이기만 한 글.",
     "질문을 억지로 만들 필요가 없다. 후보가 약하면 none을 선택한다.",
     "growthEdge는 원문에서 아직 쓰이지 않은 탐색 방향을 짧고 구체적으로 적는다. 심리 진단을 하지 않는다.",
+    "중심 고민을 개인의 말과 구체적 장면에 연결할 수 있고, 예전과 지금 사이에 물을 가치가 있는 경우만 남긴다. 비슷한 주제라도 이미 답한 내용은 제외한다.",
     "confidence 80 미만이면 원칙적으로 none을 선택한다."
   ].join("\n");
 }
@@ -228,6 +232,7 @@ function finalPrompt() {
     "당신은 생각의 텃밭 Blooming Interview의 질문자다.",
     "이 질문은 사용자가 방금 쓴 글에 즉시 붙는 것이 아니다. 예전에 남겨둔 생각을 텃밭이 기억했다가 다시 꺼내어 대화를 이어가는 순간이다.",
     ...questionGenerationPrinciples("blooming"),
+    ...depth.principles,
     "원문과 선별된 growthEdge를 읽되, growthEdge 역시 참고 가설일 뿐이다.",
     "사용자가 원문을 다시 읽었을 때 왜 이 질문이 나왔는지 자연스럽게 이해할 수 있어야 한다.",
     "과거 기록을 다시 꺼낸 보람이 있어야 한다. 당시 글을 요약시키거나 '왜 그렇게 생각했나요'처럼 되묻는 질문은 피한다.",
@@ -241,7 +246,7 @@ async function readExistingReady(uid, ready) {
   const snap = await fragmentRef(uid, ready.sourceFragmentId).get();
   if (!snap.exists) return null;
   const fragment = { id: snap.id, ...(snap.data() || {}) };
-  if (sha256(fragmentText(fragment)) !== ready.sourceHash) return null;
+  if (fragment.deletedAt || fragment.deleted_at || sha256(fragmentText(fragment)) !== ready.sourceHash) return null;
   return ready;
 }
 
@@ -251,16 +256,14 @@ async function beginPreparation(uid) {
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const state = snap.exists ? (snap.data() || {}) : {};
-    const history = normalizeHistory(state.shownHistory);
+    const settings=await tx.get(db.collection("users").doc(uid).collection("settings").doc("private"));
+    const history = normalizeHistory(inbox.prune(tx,ref,state,now));
+    const next=inbox.availableAt(history,now);
+    if(settings.data()?.bloomingInterviewEnabled===false||next) return {action:"waiting",nextAt:next?iso(next):""};
     const ready = state.ready || null;
     if (!readyExpired(ready, now)) {
       if (activeClaim(ready, now)) return { action: "claimed", ready, history };
       return { action: "ready", ready, history };
-    }
-    const recent = recentShown(history, now);
-    if (recent.length >= MAX_SHOWN_PER_7_DAYS) {
-      const oldest = recent[recent.length - 1];
-      return { action: "waiting", nextAt: iso(ms(oldest.shownAt) + 7 * 24 * 60 * 60 * 1000), history };
     }
     if (ms(state.nextPrepareAfter) > now) return { action: "waiting", nextAt: state.nextPrepareAfter, history };
     if (ms(state.prepareLockUntil) > now) return { action: "preparing", nextAt: state.prepareLockUntil, history };
@@ -316,11 +319,12 @@ async function scanCandidates(uid, history) {
   const snap = await db.collection("users").doc(uid).collection("fragments")
     .orderBy("date", "desc").limit(MAX_FRAGMENT_SCAN).get();
   const now = Date.now();
-  return snap.docs
-    .map((doc) => ({ id: doc.id, ...(doc.data() || {}) }))
+  const rows=snap.docs.map(doc=>({...doc.data(),id:doc.id}));
+  const candidates=rows
     .filter((f) => eligibleFragment(f, history, now))
     .sort((a, b) => candidateScore(b, now) - candidateScore(a, now))
     .slice(0, MAX_SCOUT_CANDIDATES);
+  return {candidates,rows};
 }
 
 function scoutPayload(candidates) {
@@ -336,15 +340,17 @@ function scoutPayload(candidates) {
 }
 
 async function prepareNewQuestion(uid, token, history) {
-  const candidates = await scanCandidates(uid, history);
+  const {candidates,rows} = await scanCandidates(uid, history);
   if (!candidates.length) {
     await finishNoResult(uid, token, "no-eligible-fragment");
     return { status: "none", reason: "no-eligible-fragment" };
   }
 
+  const deadline=Date.now()+79000;
   const scout = await callStructuredOpenAI({
+    deadline,
     model: MODEL_ROUTES.discovery,
-    reasoningEffort: "low",
+    reasoningEffort: "medium",
     systemPrompt: scoutPrompt(),
     userPayload: { mode: "blooming-v2-scout", candidates: scoutPayload(candidates) },
     schema: scoutSchema(),
@@ -363,59 +369,74 @@ async function prepareNewQuestion(uid, token, history) {
   }
 
   const thought = fragmentText(chosen);
-  const final = await callStructuredOpenAI({
-    model: MODEL_ROUTES.speaking,
-    reasoningEffort: MODEL_ROUTES.speakingReasoningEffort,
-    systemPrompt: finalPrompt(),
-    userPayload: {
-      mode: "blooming-v2-final",
-      thought,
-      date: chosen.date || null,
-      context: cleanText(chosen.context, 1400) || null,
-      externalText: cleanText(chosen.externalText, 1800) || null,
-      aiIndexReference: compactIndex(chosen.aiIndex),
-      selectedGrowthEdge: cleanText(pick.growthEdge, 1000),
-      scoutReason: cleanText(pick.reason, 1000)
-    },
-    schema: questionResultSchema("blooming"),
-    schemaName: "thought_garden_blooming_v2_final",
-    maxOutputTokens: 4200
-  });
-  const selected = selectBestQuestion(final.parsed, { mode: "blooming", sources: { primary: thought } });
-  if (selected.decision !== "speak") {
-    await finishNoResult(uid, token, "question-gate-rejected-all", 4 * 60 * 60 * 1000);
-    return {
-      status: "none",
-      reason: "question-gate-rejected-all",
-      rejected: selected.rejected || [],
-      scoutUsage: scout.usage,
-      finalUsage: final.usage
-    };
-  }
-
-  const now = Date.now();
-  const ready = {
-    id: randomId(),
-    sourceFragmentId: chosen.id,
-    sourceDate: cleanText(chosen.date, 20),
-    sourceHash: sha256(thought),
-    question: selected.question,
-    questionMode: selected.mode || "",
-    scores: selected.scores,
-    evidence: selected.evidence,
-    model: MODEL_ROUTES.speaking,
-    reasoningEffort: MODEL_ROUTES.speakingReasoningEffort,
-    scoutModel: MODEL_ROUTES.discovery,
-    scoutConfidence: Number(pick.confidence || 0),
-    growthEdge: cleanText(pick.growthEdge, 1000),
-    preparedAt: iso(now),
-    expiresAt: iso(now + READY_TTL_MS),
-    claimToken: "",
-    claimExpiresAt: ""
+  const later=depth.followups(chosen,rows);
+  const context={
+    thought, createdKst:depth.kst(depth.writtenAt(chosen)), later,
+    context:cleanText(chosen.context,1400)||null,
+    externalText:cleanText(chosen.externalText,1800)||null
   };
-  const saved = await saveReady(uid, token, ready);
-  if (!saved) return { status: "superseded", reason: "prepare-lock-changed" };
-  return { status: "ready", ready, scoutUsage: scout.usage, finalUsage: final.usage };
+  let final,review;
+  try {
+    final = await callStructuredOpenAI({
+      deadline,
+      model: MODEL_ROUTES.speaking,
+      reasoningEffort: MODEL_ROUTES.speakingReasoningEffort,
+      systemPrompt: finalPrompt(),
+      userPayload: {
+        mode: "blooming-v2-final",
+        ...context,
+        aiIndexReference: compactIndex(chosen.aiIndex),
+        selectedGrowthEdge: cleanText(pick.growthEdge, 1000),
+        scoutReason: cleanText(pick.reason, 1000)
+      },
+      schema: questionResultSchema("blooming"),
+      schemaName: "thought_garden_blooming_v2_final",
+      maxOutputTokens: 4200
+    });
+    const choices=depth.shortlist(final.parsed,thought);
+    if(choices.length){
+      review=await callStructuredOpenAI({
+        deadline,model:MODEL_ROUTES.speaking,reasoningEffort:"medium",
+        systemPrompt:depth.reviewPrompt,
+        userPayload:{...context,questions:choices.map(c=>c.question)},
+        schema:depth.schema,schemaName:"blooming_independent_review",maxOutputTokens:1700
+      });
+    }
+    const selected=depth.approved(review?.parsed,choices,thought);
+    if(!selected){
+      await finishNoResult(uid, token, "question-gate-rejected-all");
+      return {status:"none",reason:"question-gate-rejected-all",scoutUsage:scout.usage,
+        finalUsage:final.usage,reviewUsage:review?.usage||null};
+    }
+    const now = Date.now();
+    const ready = {
+      id: randomId(),
+      sourceFragmentId: chosen.id,
+      sourceDate: cleanText(chosen.date, 20),
+      sourceHash: sha256(thought),
+      question: selected.question,
+      questionMode: selected.mode || "",
+      scores: selected.scores,
+      evidence: selected.evidence,
+      model: MODEL_ROUTES.speaking,
+      reasoningEffort: MODEL_ROUTES.speakingReasoningEffort,
+      scoutModel: MODEL_ROUTES.discovery,
+      scoutConfidence: Number(pick.confidence || 0),
+      growthEdge: cleanText(pick.growthEdge, 1000),
+      preparedAt: iso(now),
+      expiresAt: iso(now + READY_TTL_MS),
+      claimToken: "",
+      claimExpiresAt: ""
+    };
+    const saved = await saveReady(uid, token, ready);
+    const usage={scoutUsage:scout.usage,finalUsage:final.usage,reviewUsage:review.usage};
+    return saved?{status:"ready",ready,...usage}:{status:"superseded",...usage};
+  } catch(error){
+    logger.warn("Blooming preparation interrupted",{type:error.name});
+    await finishNoResult(uid,token,"interrupted",ERROR_RETRY_MS);
+    return {status:"none",reason:"interrupted",scoutUsage:scout.usage,
+      finalUsage:final?.usage||null,reviewUsage:review?.usage||null};
+  }
 }
 
 const bloomingInterviewPrepareV2 = onCall({
@@ -457,8 +478,14 @@ const bloomingInterviewClaimV2 = onCall({ region: "us-central1", timeoutSeconds:
     const snap = await tx.get(ref);
     const state = snap.exists ? (snap.data() || {}) : {};
     const ready = state.ready || null;
+    if(inbox.availableAt(normalizeHistory(state.shownHistory),now))return {ok:true,status:"waiting"};
+    const settings=await tx.get(db.collection("users").doc(uid).collection("settings").doc("private"));
+    if(settings.data()?.bloomingInterviewEnabled===false)return {ok:true,status:"disabled"};
     if (readyExpired(ready, now) || ready.id !== artifactId) return { ok: true, status: "missing" };
     if (activeClaim(ready, now)) return { ok: true, status: "busy", claimExpiresAt: ready.claimExpiresAt || "" };
+    const source=await tx.get(fragmentRef(uid,ready.sourceFragmentId));
+    if(!source.exists||source.data()?.deletedAt||sha256(fragmentText(source.data()))!==ready.sourceHash)
+      return {ok:true,status:"missing"};
     const claimToken = randomId();
     const claimed = { ...ready, claimToken, claimExpiresAt: iso(now + CLAIM_TTL_MS) };
     tx.set(ref, { ready: claimed, updatedAtServer: FieldValue.serverTimestamp() }, { merge: true });
@@ -468,6 +495,7 @@ const bloomingInterviewClaimV2 = onCall({ region: "us-central1", timeoutSeconds:
 
 const bloomingInterviewMarkShownV2 = onCall({ region: "us-central1", timeoutSeconds: 15, memory: "256MiB" }, async (request) => {
   const uid = requireUid(request);
+  if(request.data?.action)return inbox.manage(db,uid,artifactRef(uid),request.data);
   const artifactId = safeId(request.data?.artifactId, "Blooming");
   const claimToken = safeId(request.data?.claimToken, "예약");
   const ref = artifactRef(uid);
@@ -476,20 +504,16 @@ const bloomingInterviewMarkShownV2 = onCall({ region: "us-central1", timeoutSeco
     const snap = await tx.get(ref);
     const state = snap.exists ? (snap.data() || {}) : {};
     const ready = state.ready || null;
-    if (!ready || ready.id !== artifactId || ready.claimToken !== claimToken) return { ok: true, status: "missing" };
-    const history = normalizeHistory(state.shownHistory);
-    history.unshift({
-      artifactId: ready.id,
-      sourceFragmentId: ready.sourceFragmentId,
-      sourceDate: ready.sourceDate || "",
-      shownAt: iso(now),
-      model: ready.model || ""
-    });
+    const history=normalizeHistory(inbox.retained(state.shownHistory,now));
+    if(history.some(h=>h.artifactId===artifactId))return {ok:true,status:"already-shown"};
+    if(!ready||ready.id!==artifactId||ready.claimToken!==claimToken||!activeClaim(ready,now)||readyExpired(ready,now))return {ok:true,status:"missing"};
+    if(inbox.availableAt(history,now))return {ok:true,status:"waiting"};
+    history.unshift(inbox.remember(ready,now));
     tx.set(ref, {
       ready: null,
       shownHistory: history.slice(0, 40),
       lastShownAt: iso(now),
-      nextPrepareAfter: iso(now + randomHours(36, 60) * 60 * 60 * 1000),
+      nextPrepareAfter: iso(now + randomHours(60, 84) * 60 * 60 * 1000),
       updatedAtServer: FieldValue.serverTimestamp()
     }, { merge: true });
     return { ok: true, status: "shown" };

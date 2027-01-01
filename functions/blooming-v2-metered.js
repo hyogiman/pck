@@ -43,6 +43,7 @@ const {
 const {
   koreaDateKey,
   normalizedUsage,
+  mergeNormalizedUsage,
   usageHasTokens,
   routeUsagePatch
 } = require(
@@ -65,10 +66,9 @@ async function recordBloomingV2Usage(
       result?.scoutUsage
     );
 
-  const terra =
-    normalizedUsage(
-      result?.finalUsage
-    );
+  const terra = mergeNormalizedUsage(result?.finalUsage,result?.reviewUsage);
+  const spokenCalls = Number(usageHasTokens(normalizedUsage(result?.finalUsage))) +
+    Number(usageHasTokens(normalizedUsage(result?.reviewUsage)));
 
   const lunaCalled =
     usageHasTokens(luna);
@@ -113,10 +113,7 @@ async function recordBloomingV2Usage(
       usage:
         terra,
 
-      calls:
-        terraCalled
-          ? 1
-          : 0,
+      calls: spokenCalls,
 
       model:
         MODEL_ROUTES.speaking
