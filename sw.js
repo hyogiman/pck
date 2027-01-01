@@ -5,7 +5,7 @@
    v44: 두 앱이 서로 다른 service worker URL을 등록하며 업데이트를 핑퐁하던 문제를 막고,
    worker activate 시 열린 창을 강제로 navigate하지 않는다. */
 const CACHE = "garden-v44-shared-worker-v85";
-const PATCH_VERSION = "20270101-blooming-inbox";
+const PATCH_VERSION = "20270101-blooming-confirm";
 const PATCH_TAGS = [
   `<script src="./storage-fix.js?v=${PATCH_VERSION}"></script>`,
   `<script src="./ai-v2-test-runtime.js?v=${PATCH_VERSION}"></script>`,
