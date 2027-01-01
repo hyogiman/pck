@@ -586,11 +586,20 @@
     .menu-trigger-icon{font-size:1rem;transition:.22s}
     .menu-trigger.open .menu-trigger-icon{transform:rotate(180deg)}
     .nav-sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,110%);width:min(100%,920px);z-index:40;background:rgba(253,252,247,.985);backdrop-filter:blur(22px);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;padding:12px 16px calc(72px + env(safe-area-inset-bottom));box-shadow:0 -18px 50px rgba(40,44,32,.14);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
-    #navSheet{max-height:94dvh;overflow:auto}
-    #sheetInterviewInbox{display:flex;width:100%;justify-content:space-between;align-items:center;gap:4px;margin-top:10px;padding:13px 15px;background:var(--accent3);border:1px solid var(--line);color:var(--accent);font-size:.86rem;border-radius:14px;cursor:pointer}
-    #sheetInterviewInbox span{color:var(--muted);font-size:.77rem}
+    #loungeInterviewInbox{display:flex;align-items:center;gap:13px;width:100%;margin:22px 0 58px;padding:17px 18px;cursor:pointer;text-align:left;font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 10px rgba(40,44,32,.035)}
+    #loungeInterviewInbox:hover{border-color:var(--accent);background:#f7f9f4}
+    #loungeInterviewInbox strong{display:block;font:400 1.12rem/1.35 var(--display)}
+    #loungeInterviewInbox small{display:block;font-size:.8rem;line-height:1.5;color:var(--muted);margin-top:3px;word-break:keep-all}
+    #loungeInterviewInbox svg{margin-left:auto;color:var(--accent);flex:none}
+    #loungeInterviewInbox .interview-mic{flex:none;margin:0}
+    .inbox-recovery{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+    .inbox-recovery summary{cursor:pointer;color:var(--muted);font-size:.82rem}
+    .inbox-recovery label{display:block;font-size:.82rem;margin-top:12px}
+    .inbox-recovery input{display:block;margin-top:6px;max-width:100%;min-width:0}
+    .inbox-when{font-size:.85rem;font-weight:750;line-height:1.55;color:var(--accent)}
+    .inbox-preview{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+    .inbox-foot time{white-space:nowrap}
     .inbox-item{border-radius:16px;border:1px solid var(--line);background:#fffefa;padding:15px;margin-top:14px;overflow-wrap:anywhere}
-    .inbox-item summary{cursor:pointer;color:var(--accent);font-size:.87rem;font-weight:750}
     .inbox-item p{font-family:var(--serif);font-size:1.03rem;line-height:1.65;margin:12px 0;color:#283e31;word-break:keep-all}
     .inbox-item .helper{margin:6px 0;line-height:1.55}
     .inbox-item .textarea{min-height:82px;margin-top:6px}
@@ -1167,6 +1176,11 @@
       </div>
       <div id="homeProjects"></div>
     </div>
+    <button id="loungeInterviewInbox" type="button" aria-haspopup="dialog" aria-controls="interviewInboxDialog">
+      <span class="interview-mic" aria-hidden="true">🎙️</span>
+      <span><strong>인터뷰 보관함</strong><small>나중에 답할 질문을 30일간 보관해요.</small></span>
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg>
+    </button>
   </section>
 
   <section class="view" data-view="library">
@@ -1279,7 +1293,6 @@
     <button class="sheet-nav" id="sheetTrash" type="button"><span>🗑</span><b>휴지통</b></button>
     <button class="sheet-nav" id="sheetSettings" type="button"><span>⚙️</span><b>설정</b></button>
   </div>
-  <button id="sheetInterviewInbox" type="button"><b>🎙️ 인터뷰 보관함</b><span>나중에 답할 질문  ›</span></button>
 </div>
 
 <dialog id="lightbox" class="lightbox">
@@ -1378,7 +1391,7 @@
       <div><div class="eyebrow">BLOOMING INTERVIEW</div><h2 id="interviewInboxTitle">인터뷰 보관함</h2></div>
       <button class="close-btn" type="button" data-close="interviewInboxDialog" aria-label="보관함 닫기">✕</button>
     </div>
-    <div class="helper">답하지 않은 질문은 처음 본 시각부터 30일간 보관해요. 다시 열어도 AI 비용이 들지 않아요.</div>
+    <div class="helper">처음 받은 시각부터 30일간 보관해요. 다시 열어도 AI 비용이 들지 않아요. 모든 시각은 한국 시간 기준이에요.</div>
     <div id="interviewInboxList" aria-live="polite"></div>
   </div>
 </dialog>
@@ -1765,7 +1778,7 @@
       <summary><span>🎙️ Blooming Interview</span><span class="setting-state" id="bloomingInterviewSettingState"></span></summary>
       <div class="setting-body">
         <div class="helper">예전에 남긴 글을 다시 읽고, 더 생각해 볼 만한 질문이 있을 때 인터뷰를 건넵니다. 답변은 원래 글에 이어지는 새 생각으로 저장됩니다.</div>
-        <div class="setting-feature-row" style="margin-top:13px"><div><span class="setting-feature-title">불쑥 찾아오는 인터뷰</span><div class="setting-feature-copy">최근 7일 동안 최대 2회 표시됩니다. 닫은 질문은 하단 메뉴의 인터뷰 보관함에서 30일 동안 다시 열 수 있습니다.</div></div><button class="btn setting-toggle" id="bloomingInterviewToggle" type="button">끄기</button></div>
+        <div class="setting-feature-row" style="margin-top:13px"><div><span class="setting-feature-title">불쑥 찾아오는 인터뷰</span><div class="setting-feature-copy">최근 7일 동안 최대 2회 표시됩니다. 닫은 질문은 라운지 맨 아래 인터뷰 보관함에서 30일 동안 다시 열 수 있습니다.</div></div><button class="btn setting-toggle" id="bloomingInterviewToggle" type="button">끄기</button></div>
         <div class="helper" id="bloomingInterviewHint" style="margin-top:9px"></div>
       </div>
     </details>
@@ -2148,10 +2161,16 @@ function resetInterviewUI(){
   $("bloomingInterviewBody").replaceChildren();
   window.__thoughtGardenBloomingV2?.reset?.();
 }
-function interviewTime(iso){
-  const t=Date.parse(iso);
-  if(!Number.isFinite(t))return "";
-  return new Date(t+9*3600000).toISOString().slice(5,16).replace("-","월 ").replace("T","일 ");
+function interviewTime(value){
+  const ms=typeof value==="number"?value:Date.parse(value);
+  if(!Number.isFinite(ms))return "";
+  return new Date(ms+9*3600000).toISOString().slice(0,16).replace("T"," ");
+}
+function interviewSourceDate(item,source){
+  const created=source?.createdAt;
+  const time=created?.toMillis?.()??created;
+  const day=typeof time==="string"&&time.length===10?time:interviewTime(time).slice(0,10);
+  return day||String(item.sourceDate||source?.date||"").slice(0,10);
 }
 function interviewAnswered(item){
   return allFragments().some(f=>f.bloomingInterviewArtifactId===item.artifactId||
@@ -2164,21 +2183,37 @@ function interviewMessage(status){
   return ({answered:"이미 답변한 질문입니다.",expired:"보관 기간 30일이 지났습니다.",removed:"원래 글을 찾을 수 없습니다."})[status]||"연결을 확인한 뒤 다시 시도해 주세요.";
 }
 function interviewCard(item,i){
-  const f=interviewSource(item),date=String(item.sourceDate||f?.date||"").slice(0,10);
+  const f=interviewSource(item),date=interviewSourceDate(item,f);
   const text=interviewText(f).replace(/\s+/g," ");
-  const preview=`<div class="helper">${esc(date)} · ${esc(text.slice(0,62))}${text.length>62?"…":""}</div>`;
-  const expiry=`<span class="helper">${esc(interviewTime(item.expiresAt))}까지 (한국 시간)</span>`;
-  if(item.question)return `<article class="inbox-item">${preview}<p>${esc(item.question)}</p>
+  const preview=`<div class="helper inbox-preview">${esc(date?"원문 작성일 · "+date:"원래 남긴 생각")}<br>${esc(text.slice(0,62))}${text.length>62?"…":""}</div>`;
+  const when=`<div class="inbox-when">질문 받은 시각 · <time datetime="${esc(item.shownAt)}">${esc(interviewTime(item.shownAt))}</time></div>`;
+  const expiry=`<span class="helper"><time datetime="${esc(item.expiresAt)}">${esc(interviewTime(item.expiresAt))}</time>까지</span>`;
+  if(item.question)return `<article class="inbox-item">${when}<p>${esc(item.question)}</p>${preview}
     <div class="inbox-foot">${expiry}<button type="button" class="btn primary" data-interview="${i}">답변하기</button></div></article>`;
-  return `<details class="inbox-item">
-    <summary>이전 질문 복원 · ${esc(date||interviewTime(item.shownAt))}</summary>
-    ${preview}
-    <div class="helper">${esc(interviewTime(item.shownAt))}에 본 질문입니다. 이전 버전에는 질문 문장이 남아 있지 않아 직접 붙여 넣어야 해요.</div>
-    <textarea class="textarea" maxlength="500" aria-label="이전 질문" placeholder="기존 질문 문장을 붙여 넣으세요."></textarea>
+  return `<div class="inbox-item" data-restore-card>
+    ${when}${preview}
+    <textarea class="textarea" maxlength="500" aria-label="이전 질문" placeholder="캡처해 둔 질문 문장을 붙여 넣으세요."></textarea>
     <div class="interview-error" role="alert"></div>
     <div class="inbox-foot">${expiry}<button type="button" class="btn" data-interview="${i}">복원하기</button></div>
+  </div>`;
+}
+function interviewRecovery(session,now){
+  if(!session.items.some(item=>!item.question))return "";
+  const today=interviewTime(now).slice(0,10);
+  return `<details class="inbox-recovery">
+    <summary>캡처한 이전 질문 복원하기</summary>
+    <p class="helper">이전 버전에서 질문 문장이 저장되지 않은 경우에만 사용하세요. 질문을 받은 날짜를 선택한 뒤 캡처한 문장을 붙여 넣으면 돼요.</p>
+    <label>질문 받은 날짜 (한국 시간)<input id="restoreInterviewDate" class="input" type="date" min="${interviewTime(now-30*86400000).slice(0,10)}" max="${today}" value="${today}"></label>
+    <div id="restoreInterviewMatches"></div>
   </details>`;
 }
+function findInterviewToRestore(){
+  const session=interviewInboxSession,el=$("restoreInterviewMatches"),day=$("restoreInterviewDate")?.value;
+  if(!activeInbox(session)||!el)return;
+  const matches=session.items.map((item,i)=>!item.question&&day&&interviewTime(item.shownAt).slice(0,10)===day?interviewCard(item,i):"").join("");
+  el.innerHTML=matches||'<p class="helper">이 날짜에 복원할 수 있는 질문이 없어요.</p>';
+}
+$("interviewInboxList").addEventListener("change",e=>{if(e.target.id==="restoreInterviewDate")findInterviewToRestore()});
 function activeInbox(session){
   return session&&interviewInboxSession===session&&session.owner===interviewOwner()&&$("interviewInboxDialog").open;
 }
@@ -2187,9 +2222,13 @@ function renderInterviewInbox(session){
   clearTimeout(session.timer);
   const now=Date.now()+session.offset;
   const items=session.items.filter(item=>Date.parse(item.expiresAt)>now&&interviewSource(item)&&!interviewAnswered(item));
+  items.sort((a,b)=>Date.parse(b.shownAt)-Date.parse(a.shownAt));
   session.items=items;
-  $("interviewInboxList").innerHTML=items.length?items.map(interviewCard).join(""):
-    '<div class="interview-loading">아직 보관된 질문이 없어요.<br>다음 인터뷰에서 ‘나중에 답하기’를 누르면 여기에 남아요.</div>';
+  const questions=items.map((item,i)=>item.question?interviewCard(item,i):"").join("");
+  const empty='<div class="interview-loading">보관된 질문이 없어요.<br>다음에 인터뷰를 닫으면 여기에 남아요.</div>';
+  $("interviewInboxList").innerHTML=(questions||empty)+interviewRecovery(session,now);
+  const recovery=$("interviewInboxList").querySelector(".inbox-recovery");
+  recovery?.addEventListener("toggle",()=>{if(recovery.open&&!recovery.querySelector("[data-restore-card]"))findInterviewToRestore()});
   if(items.length){
     const remaining=Math.min(...items.map(item=>Date.parse(item.expiresAt)-now));
     session.timer=setTimeout(()=>renderInterviewInbox(session),Math.min(remaining+50,2147483600));
@@ -2207,13 +2246,13 @@ async function openInterviewInbox(){
     const data=await callFn("bloomingInterviewMarkShownV2",{action:"inbox"});
     if(!activeInbox(session))return;
     session.offset=data.now-Date.now();
-    session.items=data.items.sort((a,b)=>Number(!!b.question)-Number(!!a.question)||Date.parse(b.shownAt)-Date.parse(a.shownAt));
+    session.items=data.items.map(item=>({...item,question:String(item.question||"").trim()}));
     renderInterviewInbox(session);
   }catch(e){
     if(activeInbox(session))list.innerHTML='<div class="interview-loading">보관함을 불러오지 못했어요.<br><button type="button" class="btn" data-reload-inbox>다시 시도</button></div>';
   }
 }
-$("sheetInterviewInbox").addEventListener("click",openInterviewInbox);
+$("loungeInterviewInbox").addEventListener("click",openInterviewInbox);
 $("interviewInboxDialog").addEventListener("close",()=>{
   if($("interviewInboxDialog").open)return;
   clearTimeout(interviewInboxSession?.timer);
@@ -2227,7 +2266,7 @@ $("interviewInboxList").addEventListener("click",async e=>{
   const item=session.items[Number(btn.dataset.interview)];
   if(!item||Date.parse(item.expiresAt)<=Date.now()+session.offset||!interviewSource(item)||interviewAnswered(item))return renderInterviewInbox(session);
   if(item.question)return openStoredInterview(item,true);
-  const card=btn.closest("details"),error=card.querySelector(".interview-error"),text=card.querySelector("textarea").value.trim();
+  const card=btn.closest("[data-restore-card]"),error=card.querySelector(".interview-error"),text=card.querySelector("textarea").value.trim();
   if(!text){error.textContent="먼저 이전 질문을 붙여 넣어 주세요.";return}
   btn.disabled=true;
   try{
@@ -2246,14 +2285,15 @@ function openStoredInterview(item,manual){
   const artifactId=item.artifactId||item.id;
   if(manual)window.__thoughtGardenBloomingV2?.dismiss?.(artifactId);
   state.bloomingInterview={owner,sourceId:source.id,artifactId,question:item.question,model:item.model,manual,busy:false,v2:true};
-  const date=String(item.sourceDate||source.date||"").slice(0,10);
+  const date=interviewSourceDate(item,source);
   $("bloomingInterviewTitle").textContent="블루밍 인터뷰";
   $("bloomingInterviewBody").innerHTML=`
-    <p class="interview-lead">${esc(date?date+"에 남긴 생각":"전에 남긴 생각")}</p>
+    ${manual?'<div class="inbox-when">질문 받은 시각 · '+esc(interviewTime(item.shownAt))+' (한국 시간)</div>':""}
+    <p class="interview-lead">${esc(date?"원문 작성일 · "+date:"원래 남긴 생각")}</p>
     <div class="interview-fragment">${esc(interviewText(source))}</div>
     <div class="interview-question">${esc(item.question)}</div>
     <textarea class="textarea" id="bloomingInterviewAnswer" maxlength="60000" aria-label="인터뷰 답변" placeholder="지금 떠오르는 만큼만 적어도 괜찮아요."></textarea>
-    <div class="helper">${manual?esc(interviewTime(item.expiresAt))+"까지 (한국 시간) 답할 수 있어요.":"닫아도 하단 메뉴의 인터뷰 보관함에 질문이 30일간 남아요."}</div>
+    <div class="helper">${manual?esc(interviewTime(item.expiresAt))+"까지 (한국 시간) 답할 수 있어요.":"닫아도 라운지 맨 아래 인터뷰 보관함에 질문이 30일간 남아요."}</div>
     <div id="interviewAnswerError" class="interview-error" role="alert"></div>`;
   $("bloomingInterviewActions").innerHTML=`<button class="btn" id="bloomingInterviewNoAnswer" type="button">${manual?"보관함으로":"나중에 답하기"}</button><button class="btn primary" id="saveBloomingInterviewAnswer" type="button">🌱 생각으로 남기기</button>`;
   $("bloomingInterviewNoAnswer").onclick=finishBloomingInterview;
