@@ -15,7 +15,22 @@
     return;
   }
 
+  if (typeof openStoredInterview !== "function" || window.__thoughtGardenBloomingV2) return;
   const runtime = {
+    owner: null,
+    epoch: 0,
+    reset() {
+      this.epoch++;
+      Object.assign(this,{owner:null,prepared:null,claimed:null,claimBusy:false,prepareStarted:false,
+        prepareRetryUsed:false,shownThisSession:false,lastInteractionAt:Date.now()});
+    },
+    dismiss(id) {
+      if (this.claimed?.ready?.id===id || this.prepared?.id===id) {
+        this.claimed=null;
+        this.prepared=null;
+        this.shownThisSession=true;
+      }
+    },
     prepared: null,
     claimed: null,
     prepareStarted: false,
@@ -89,7 +104,7 @@
   function baseSafe() {
     if (document.visibilityState !== "visible") return false;
     if (!connected() || !enabled()) return false;
-    if (visibleOpenDialog()) return false;
+    if (visibleOpenDialog() || document.getElementById("navSheet")?.classList.contains("open")) return false;
     if (isTextEditingElement(document.activeElement)) return false;
     if (Date.now() - runtime.lastTextInputAt < 5000) return false;
     return true;
@@ -123,9 +138,11 @@
 
   async function prepareInBackground() {
     if (runtime.prepareStarted || runtime.shownThisSession || !safeToPrepare()) return;
+    const epoch=runtime.epoch;
     runtime.prepareStarted = true;
     try {
-      const data = await callFn("bloomingInterviewPrepareV2", {});
+      const data = await callFn("bloomingInterviewPrepareV2", {}, {timeout:105000});
+      if(!current(epoch))return;
       if (data?.status === "ready" && data.ready && !readyExpired(data.ready)) {
         runtime.prepared = data.ready;
         return;
@@ -135,7 +152,7 @@
       if (data?.status === "stale-cleared" && !runtime.prepareRetryUsed) {
         runtime.prepareRetryUsed = true;
         runtime.prepareStarted = false;
-        setTimeout(() => { prepareInBackground().catch(() => {}); }, 5000);
+        setTimeout(() => { if(current(epoch))prepareInBackground().catch(() => {}); }, 5000);
       }
     } catch (error) {
       console.warn("Blooming v2 prepare failed", error);
@@ -145,112 +162,71 @@
   async function claimPrepared() {
     if (!runtime.prepared || runtime.claimed || runtime.claimBusy || !safeToShow()) return;
     if (readyExpired(runtime.prepared)) { runtime.prepared = null; return; }
+    const epoch=runtime.epoch;
     runtime.claimBusy = true;
     try {
       const data = await callFn("bloomingInterviewClaimV2", { artifactId: runtime.prepared.id });
+      if(!current(epoch))return;
       if (data?.status === "claimed" && data.claimToken && data.ready) {
         runtime.claimed = { claimToken: data.claimToken, ready: data.ready };
-      } else if (data?.status === "missing" || data?.status === "busy") {
+      } else {
         runtime.prepared = null;
       }
     } catch (error) {
+      if(current(epoch))runtime.prepared=null;
       console.warn("Blooming v2 claim failed", error);
     } finally {
-      runtime.claimBusy = false;
+      if(epoch===runtime.epoch)runtime.claimBusy = false;
     }
   }
 
-  function excerpt(fragment) {
-    try {
-      if (typeof fragmentInterviewExcerpt === "function") return fragmentInterviewExcerpt(fragment);
-    } catch (_) {}
-    const text = String(fragment?.thought || fragment?.text || "").trim();
-    return text.length > 420 ? `${text.slice(0, 420)}…` : text;
+  function current(epoch) {
+    return runtime.epoch===epoch && runtime.owner && runtime.owner===interviewOwner();
   }
 
-  function showClaimed() {
-    if (!runtime.claimed || runtime.shownThisSession || !safeToShow()) return false;
-    if (claimExpired(runtime.claimed)) {
-      runtime.claimed = null;
-      runtime.prepared = null;
-      runtime.prepareStarted = false;
-      return false;
+  async function showClaimed() {
+    const claim=runtime.claimed,epoch=runtime.epoch;
+    if(!claim || claim.busy || runtime.shownThisSession || !safeToShow() || !current(epoch))return;
+    const ready=claim.ready;
+    if(claimExpired(claim) || readyExpired(ready)){
+      runtime.claimed=runtime.prepared=null;
+      return;
     }
-
-    const ready = runtime.claimed.ready;
-    const source = state.fragments?.find?.((x) => x.id === ready.sourceFragmentId);
-    if (!source) return false;
-    const dialog = document.getElementById("bloomingInterviewDialog");
-    const title = document.getElementById("bloomingInterviewTitle");
-    const body = document.getElementById("bloomingInterviewBody");
-    const actions = document.getElementById("bloomingInterviewActions");
-    if (!dialog || !title || !body || !actions) return false;
-
-    state.bloomingInterview = {
-      sourceId: ready.sourceFragmentId,
-      question: String(ready.question || ""),
-      model: String(ready.model || ""),
-      returnAfterSaveId: null,
-      busy: false,
-      v2: true,
-      artifactId: ready.id
-    };
-
-    const when = String(ready.sourceDate || source.date || "").slice(0, 10);
-    title.innerHTML = "🎙️ 잠깐만요!";
-    body.innerHTML = `
-      <p class="interview-lead">${when ? `${esc(when)}에` : "전에"} 남긴 이 생각이 다시 눈에 들어왔어요.</p>
-      <div class="interview-fragment">${esc(excerpt(source))}</div>
-      <div class="interview-question">${esc(String(ready.question || ""))}</div>
-      <textarea class="textarea" id="bloomingInterviewAnswer" placeholder="지금 떠오르는 만큼만 적어도 괜찮아요." style="margin-top:12px;min-height:120px"></textarea>`;
-    actions.innerHTML = `<button class="btn" id="bloomingInterviewNoAnswer" type="button">지금은 지나갈게요</button><button class="btn primary" id="saveBloomingInterviewAnswer" type="button" style="white-space:nowrap;font-size:.76rem;padding-left:10px;padding-right:10px">🌱 생각으로 남기기</button>`;
-    document.getElementById("bloomingInterviewNoAnswer").onclick = finishBloomingInterview;
-    document.getElementById("saveBloomingInterviewAnswer").onclick = saveBloomingInterviewAnswer;
-
-    // Do not autofocus the textarea. This popup can appear while browsing, and
-    // forcing the mobile keyboard open would turn a gentle interruption into a
-    // disruptive one.
-    dialog.showModal();
-    runtime.shownThisSession = true;
-
-    const artifactId = ready.id;
-    const claimToken = runtime.claimed.claimToken;
-    runtime.prepared = null;
-    runtime.claimed = null;
-
-    // The popup is already visible, so recording the appearance is best-effort
-    // with one retry. If the network blips, the server claim still suppresses a
-    // duplicate for ten minutes.
-    const mark = async (retry) => {
-      try {
-        const data = await callFn("bloomingInterviewMarkShownV2", { artifactId, claimToken });
-        if (data?.status !== "shown" && retry) setTimeout(() => mark(false), 2500);
-      } catch (error) {
-        if (retry) setTimeout(() => mark(false), 2500);
-        else console.warn("Blooming v2 shown marker failed", error);
-      }
-    };
-    mark(true).catch(() => {});
-    return true;
+    if(!interviewSource(ready))return;
+    // Persist before enabling any dismissal or answer action. Retrying this
+    // marker reuses the claim and never generates another question.
+    if(!claim.recorded){
+      claim.busy=true;
+      try{
+        const data=await callFn("bloomingInterviewMarkShownV2",{artifactId:ready.id,claimToken:claim.claimToken});
+        if(!current(epoch)||runtime.claimed!==claim)return;
+        if(!["shown","already-shown"].includes(data?.status)){
+          runtime.claimed=runtime.prepared=null;
+          return;
+        }
+        claim.recorded=true;
+      }catch(error){
+        if(current(epoch)&&runtime.claimed===claim){
+          if(claim.retried)runtime.claimed=runtime.prepared=null;
+          claim.retried=true;
+        }
+        return;
+      }finally{claim.busy=false}
+    }
+    if(safeToShow()&&openStoredInterview(ready,false))runtime.dismiss(ready.id);
   }
 
   async function tick() {
-    if (!enabled()) return;
-    if (!runtime.prepareStarted && !runtime.prepared && !runtime.claimed && !runtime.shownThisSession) {
-      await prepareInBackground();
+    const owner=interviewOwner();
+    if(owner!==runtime.owner){
+      runtime.reset();
+      runtime.owner=owner;
     }
-    if (runtime.prepared && !runtime.claimed && !runtime.shownThisSession) await claimPrepared();
-    if (runtime.claimed && !runtime.shownThisSession) showClaimed();
-  }
-
-  // Disable the old save-time invitation. The existing dialog and answer-save
-  // machinery remain useful and are reused by v2; only its trigger is replaced.
-  try {
-    if (typeof maybeOfferBloomingInterview === "function") {
-      maybeOfferBloomingInterview = async function () { return false; };
-    }
-  } catch (error) {
-    console.warn("Blooming v2 could not disable legacy trigger", error);
+    if(!owner||!enabled()||!connected())return;
+    const epoch=runtime.epoch;
+    if(!runtime.prepareStarted&&!runtime.prepared&&!runtime.claimed&&!runtime.shownThisSession)await prepareInBackground();
+    if(current(epoch)&&runtime.prepared&&!runtime.claimed&&!runtime.shownThisSession)await claimPrepared();
+    if(current(epoch)&&runtime.claimed&&!runtime.shownThisSession)await showClaimed();
   }
 
   runtime.tickId = window.setInterval(() => { tick().catch(() => {}); }, 1400);

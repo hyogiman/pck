@@ -245,8 +245,8 @@
       <span>준비된 질문</span><span class="value">${number(v2.preparedQuestions)}개</span>
       <span>후보 선별</span><span class="value">${routeText(luna)}</span>
       <span>분석 비용</span><span class="value">약 ${money(luna.estimatedCostUsd)}</span>
-      <span>질문 생성</span><span class="value">${routeText(terra)}</span>
-      <span>생성 비용</span><span class="value">약 ${money(terra.estimatedCostUsd)}</span>
+      <span>질문 생성·검토</span><span class="value">${routeText(terra)}</span>
+      <span>생성·검토 비용</span><span class="value">약 ${money(terra.estimatedCostUsd)}</span>
       <span>V2 비용 합계</span><span class="value">약 ${money(v2.totalEstimatedCostUsd)}</span>
       ${legacyCount||legacyCost
         ?`<span>기존 방식 사용분</span><span class="value">${legacyCount}회 · 약 ${money(legacyCost)}</span>`
