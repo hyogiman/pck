@@ -1,4 +1,4 @@
 {
-  "release": "blooming-depth-inbox-01",
-  "functions": ["bloomingInterviewPrepareV2","bloomingInterviewClaimV2","bloomingInterviewMarkShownV2"]
+  "release": "blooming-question-high-01",
+  "functions": ["bloomingInterviewPrepareV2"]
 }

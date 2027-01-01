@@ -55,10 +55,11 @@ test("end-to-end metered preparation, claim, archive, legacy recovery, expiry an
     return result;
   }};
   t.mock.method(require("firebase-admin/firestore"),"getFirestore",()=>db);
-  const calls=[];
+  const calls=[],requests=[];
   process.env.OPENAI_API_KEY="mock";
   t.mock.method(global,"fetch",async(_,opts)=>{
     const body=JSON.parse(opts.body),payload=JSON.parse(body.input[1].content);
+    requests.push([body.text.format.name,body.reasoning.effort]);
     calls.push(payload);
     const answer=[{decision:"candidate",chosenFragmentId:"note",confidence:98},generation,acceptance][calls.length-1];
     return {ok:true,text:async()=>JSON.stringify({output_text:JSON.stringify(answer),usage:{input_tokens:25,output_tokens:10,total_tokens:35}})};
@@ -70,6 +71,13 @@ test("end-to-end metered preparation, claim, archive, legacy recovery, expiry an
   const ready=await exec("Prepare");
   assert.equal(ready.status,"ready");
   assert.equal(calls.length,3);
+  assert.deepEqual(requests,[
+    ["thought_garden_blooming_v2_scout","medium"],
+    ["thought_garden_blooming_v2_final","high"],
+    ["blooming_independent_review","medium"]
+  ]);
+  assert.equal(ready.ready.reasoningEffort,"high");
+  assert.equal(docs.get(art).ready.reasoningEffort,"high");
   assert.equal(calls[1].later[0].thought,later.thought);
   assert.deepEqual(calls[2].questions,[question]);
   assert.ok(!JSON.stringify(calls[2]).includes("scores"));
@@ -77,6 +85,12 @@ test("end-to-end metered preparation, claim, archive, legacy recovery, expiry an
   assert.equal(meter.bloomingV2TerraCalls.operand,2);
   assert.equal(meter.bloomingV2TerraInputTokens.operand,50);
   const artifactId=ready.ready.id;
+  // Do not spend more tokens replacing an interview prepared before the upgrade.
+  docs.get(art).ready.reasoningEffort="medium";
+  const cached=await exec("Prepare");
+  assert.equal(cached.ready.id,artifactId);
+  assert.equal(cached.ready.reasoningEffort,"medium");
+  assert.equal(calls.length,3);
   const {claimToken}=await exec("Claim",{artifactId});
   assert.equal((await exec("Claim",{artifactId})).status,"busy");
   assert.equal((await mark({artifactId,claimToken})).status,"shown");

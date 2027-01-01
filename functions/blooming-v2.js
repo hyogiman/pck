@@ -32,6 +32,7 @@ const ERROR_RETRY_MS = 12 * 60 * 60 * 1000;
 const RECENT_SOURCE_BLOCK_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_FRAGMENT_SCAN = 180;
 const MAX_SCOUT_CANDIDATES = 12;
+const BLOOMING_QUESTION_EFFORT = "high";
 
 function iso(ms = Date.now()) { return new Date(ms).toISOString(); }
 function ms(value) {
@@ -380,7 +381,7 @@ async function prepareNewQuestion(uid, token, history) {
     final = await callStructuredOpenAI({
       deadline,
       model: MODEL_ROUTES.speaking,
-      reasoningEffort: MODEL_ROUTES.speakingReasoningEffort,
+      reasoningEffort: BLOOMING_QUESTION_EFFORT,
       systemPrompt: finalPrompt(),
       userPayload: {
         mode: "blooming-v2-final",
@@ -419,7 +420,7 @@ async function prepareNewQuestion(uid, token, history) {
       scores: selected.scores,
       evidence: selected.evidence,
       model: MODEL_ROUTES.speaking,
-      reasoningEffort: MODEL_ROUTES.speakingReasoningEffort,
+      reasoningEffort: BLOOMING_QUESTION_EFFORT,
       scoutModel: MODEL_ROUTES.discovery,
       scoutConfidence: Number(pick.confidence || 0),
       growthEdge: cleanText(pick.growthEdge, 1000),
